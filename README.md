@@ -256,3 +256,161 @@ root -l -b -q 'CompareAIZProjections.C("AI_Z_Truth_Fiducial_CF_Zai_finalbinningP
 - If ROOT cannot find a macro, make sure you are in:
 	- `/data/dust/user/ludovica/CraigMacro/Tutorial_AI/Ai_tutorial`
 - If output files already exist and are not updated, ensure `override=true;` before `AIZ(true);`.
+
+---
+
+## Charge-Separated pT Analysis: Investigating Sagitta Bias Effects on A3
+
+**Goal:** Determine whether lepton charge-dependent pT biases (sagitta effects) are affecting your A3 angular coefficient measurements.
+
+**Output:** Publication-quality comparison plots showing mean pT(e⁺) vs pT(e⁻) overlaid with A3 coefficient to identify correlations.
+
+### Quick Start (3 Commands)
+
+```bash
+# 1. Generate charge-separated pT histograms (ROOT macro)
+conda activate MAC
+cd /data/dust/user/ludovica/CraigMacro/Tutorial_AI/Ai_tutorial
+root -l -b -q -e '.L TLVUtils.cxx' -e '.L AIZ.C' -e 'AIZ(true, 3);'
+
+# 2. Create analysis plots (Python)
+python plot_pT_sagitta_analysis.py AI_Z_Truth_Fiducial_*.root my_analysis
+
+# 3. View results (check output directory)
+ls -1 my_analysis_pT_*.pdf
+```
+
+### Detailed Usage
+
+#### Step 1: Run AIZ.C with Charge-Separated pT Tracking
+
+The modified `AIZ.C` now automatically creates charge-separated pT histograms. No special flags needed—just run `AIZ()` normally:
+
+```bash
+conda activate MAC
+cd /data/dust/user/ludovica/CraigMacro/Tutorial_AI/Ai_tutorial
+root -l
+```
+
+Inside ROOT, choose your analysis mode:
+
+```cpp
+.L TLVUtils.cxx
+.L AIZ.C
+
+// Option A: Quick validation (all fiducial cuts, test statistics)
+test = true;
+AIZ(true, 3);      // isY=true, polynomialIndex=3
+
+// Option B: Full statistics on specific cut mode (e.g., EtaOnly)
+override = true;
+test = false;
+ifTrueOnly = true;
+FiducialCut = false;
+FiducialCutEtaonly = true;
+normXS = true;
+AIZ(true);
+```
+
+**Output:** ROOT file containing new histograms:
+- `pT_elec_plus_vs_Y`, `pT_elec_minus_vs_Y`: Mean pT(e⁺) and pT(e⁻) vs |y(Z)|
+- `pT_diff_vs_Y`: Difference (e⁺ - e⁻) vs |y(Z)|
+- `pT_elec_plus_vs_eta`, `pT_elec_minus_vs_eta`: Mean pT vs pseudorapidity
+- `pT_diff_vs_eta`: Difference vs |η|
+
+#### Step 2: Run plot_pT_sagitta_analysis.py
+
+This Python script reads the ROOT file and generates comparison plots:
+
+```bash
+# Single file analysis
+python plot_pT_sagitta_analysis.py AI_Z_Truth_Fiducial_EtaOnly_testPowheg_Y_NormXsec.root my_analysis
+
+# Using wildcard to auto-detect output file (if only one exists)
+python plot_pT_sagitta_analysis.py AI_Z_Truth_Fiducial_*.root my_output
+
+# Specify custom output prefix
+python plot_pT_sagitta_analysis.py /path/to/rootfile.root custom_analysis_name
+```
+
+**Output:** Two PDF files:
+1. `<prefix>_pT_A3_vs_Y.pdf`: Mean pT overlay and ΔpT vs A3 (dual-axis) vs |y(Z)|
+2. `<prefix>_pT_vs_eta.pdf`: Mean pT and ΔpT vs pseudorapidity
+
+Plus console output with detailed statistics for each bin.
+
+#### Step 3: Interpret Results
+
+**Key metrics:**
+
+- **ΔpT = ⟨pT(e⁺)⟩ - ⟨pT(e⁻)⟩:** Charge asymmetry in mean transverse momentum
+- **A3 coefficient:** Angular structure factor sensitive to charge-parity violation
+
+**What to look for:**
+
+| Finding | Interpretation |
+|---------|-----------------|
+| ΔpT ≈ 0, no correlation with A3 | No sagitta bias; detector pT symmetric |
+| ΔpT ≠ 0, correlates with A3 structure | Potential sagitta bias polluting A3 |
+| ΔpT has rapidity dependence | Charge-dependent detector effect |
+| ΔpT ∼ GeV scale | Significant systematic; consider correction |
+
+**Example output:**
+```
+|y| ∈ [0.0–0.2]:   ⟨pT(e+)⟩ = 37.48 GeV  ⟨pT(e-)⟩ = 37.09 GeV  ΔpT = +0.39 GeV  A3 = +0.0726
+|y| ∈ [2.4–2.6]:   ⟨pT(e+)⟩ = 44.84 GeV  ⟨pT(e-)⟩ = 49.99 GeV  ΔpT = -5.15 GeV  A3 = -0.2237  ← anomaly
+```
+
+### Advanced Usage
+
+#### Run on Multiple Cuts for Comparison
+
+```bash
+# Generate histograms for all 5 fiducial cut modes
+for cut in CC CCAsym EtaOnly CFonly CCCF; do
+  root -l -b -q -e ".L TLVUtils.cxx" -e ".L AIZ.C" \
+    -e "override=true;" -e "test=false;" \
+    -e "FiducialCut=$([ "$cut" = "CC" ] && echo "true" || echo "false");" \
+    -e "FiducialCutEtaonly=$([ "$cut" = "EtaOnly" ] && echo "true" || echo "false");" \
+    -e "AIZ(true);"
+done
+
+# Generate comparison plots for each
+for f in AI_Z_Truth_Fiducial_*.root; do
+  prefix=$(basename "$f" .root)
+  python plot_pT_sagitta_analysis.py "$f" "$prefix"
+done
+```
+
+#### Inspect Histograms Directly in ROOT
+
+```bash
+root -l AI_Z_Truth_Fiducial_EtaOnly_testPowheg_Y_NormXsec.root
+```
+
+Inside ROOT:
+```cpp
+// View all pT histograms
+pT_elec_plus_vs_Y->Draw();
+pT_elec_minus_vs_Y->Draw("same");
+pT_diff_vs_Y->Draw();
+
+// Print statistics
+pT_diff_vs_Y->Print();
+```
+
+### Troubleshooting plot_pT_sagitta_analysis.py
+
+| Issue | Solution |
+|-------|----------|
+| `ERROR: Cannot open <file>` | File path is incorrect or file doesn't exist. Use absolute path or check filename. |
+| `ERROR: Required histograms not found` | AIZ.C output file doesn't have pT histograms. Ensure AIZ.C was run (not just compiled). |
+| PDFs created but plots are empty | Histograms may be empty (no events passed the selection). Increase statistics or loosen cuts. |
+| Y-axis labels invisible in PDF | Use the fixed version (after Dec 3, 2026). Right margin and axis offset are now properly configured. |
+| `ModuleNotFoundError: No module named 'ROOT'` | PyROOT not installed. Run: `conda activate MAC` before `python`. |
+
+### More Information
+
+- **Quick reference:** See [QUICKSTART_pT_Analysis.md](QUICKSTART_pT_Analysis.md) for a 2-minute overview
+- **Technical details:** See [CHARGE_SEPARATED_PT_IMPLEMENTATION.md](CHARGE_SEPARATED_PT_IMPLEMENTATION.md) for implementation notes
+- **Physics strategy:** See [A3_Sagitta_Bias_Brainstorm.md](A3_Sagitta_Bias_Brainstorm.md) for investigation roadmap

@@ -12,19 +12,19 @@ gROOT->LoadMacro("AIZ.C");
 
 cout << "\n[1/2] Running without sagitta bias..." << endl;
 applySagittaBias = false;
-test = true; // run full sample for unbiased case
+test = false; // run full sample for unbiased case
 AIZ(false);
 
 cout << "\n[2/2] Running with +0.4%/-0.4% sagitta bias..." << endl;
 applySagittaBias = true;
-test = true; // run full sample for biased case
+test = false; // run full sample for biased case
 AIZ(false);
 
 
 cout << "\n[2/2] Running with realistic sagitta bias..." << endl;
 applySagittaBias = false;
 applyRealisticSagittaBias = true;
-test = true; // run full sample for biased case
+test = false; // run full sample for biased case
 AIZ(false);
 
 ROOTEOF

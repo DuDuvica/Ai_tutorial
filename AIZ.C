@@ -220,7 +220,7 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1){
   cout << " isY: " << isY << endl;
   cout << " applySagittaBias (fixed 0.4%): " << applySagittaBias << endl;
   cout << " applyRealisticSagittaBias (pT-dependent): " << applyRealisticSagittaBias;
-  if (applyRealisticSagittaBias) cout << " [δ_s = " << sagittaBias_TeVinv << " TeV^-1]";
+  if (applyRealisticSagittaBias) cout << " [#delta_s = " << sagittaBias_TeVinv << " TeV^-1]";
   cout << endl;
   
   // Check mutual exclusivity of sagitta bias flags
@@ -772,9 +772,11 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1){
 
     // Apply sagitta bias if enabled
     if (applySagittaBias) {
-      // Simple fixed bias: +0.4% bias for e+, -0.4% bias for e-
-      double pt_plus_biased = ep.Pt() * 1.004;  // +0.4% bias for positive lepton
-      double pt_minus_biased = em.Pt() * 0.996; // -0.4% bias for negative lepton
+      // Simple fixed bias: -0.4% bias for e+ (q=+1), +0.4% bias for e- (q=-1)
+      // This matches the realistic formula: Δp_T/p_T ≈ -q * δ_s * p_T
+      // At 40 GeV with δ_s = 0.1 TeV^-1: |Δp_T/p_T| ≈ 0.4%
+      double pt_plus_biased = ep.Pt() * 0.996;  // -0.4% bias for positive lepton (q=+1)
+      double pt_minus_biased = em.Pt() * 1.004; // +0.4% bias for negative lepton (q=-1)
       ep.SetPtEtaPhiM(pt_plus_biased, ep.Eta(), ep.Phi(), 0);
       em.SetPtEtaPhiM(pt_minus_biased, em.Eta(), em.Phi(), 0);
     }

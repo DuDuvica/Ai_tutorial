@@ -6,14 +6,20 @@
 //   root -l -b -q test_sagitta_bias_simple.C                    # 2-way comparison (old behavior)
 //   root -l -b -q "test_sagitta_bias_simple.C(\"file_no_bias.root\", \"file_with_bias.root\")"  # 2-way
 //   root -l -b -q "test_sagitta_bias_simple.C(\"file_no_bias.root\", \"file_fixed.root\", \"file_realistic.root\")"  # 3-way
+//   root -l -b -q "test_sagitta_bias_simple.C(\"file_no_bias.root\", \"file_fixed.root\", \"file_realistic.root\", \"my_prefix\")"  # 3-way with custom output prefix
 //
 // Default files (if not specified):
 //   - AI_Z_Truth_Fiducial_testPowheg_pT_NormXsec.root (baseline - no bias)
 //   - AI_Z_Truth_Fiducial_sagittaBias_testPowheg_pT_NormXsec.root (fixed ±0.4%)
 //   - AI_Z_Truth_Fiducial_realisticSagitta_*.root (realistic pT-dependent)
 //
+// Output files (using output_prefix):
+//   - {output_prefix}.pdf (main comparison plots)
+//   - {output_prefix}_deltapT.pdf (delta pT vs mean pT)
+//   - {output_prefix}_phiCS.pdf (phiCS comparison)
+//
 // For 3-way comparison with auto-detection:
-//   root -l -b -q "test_sagitta_bias_simple.C(\"AUTO\", \"AUTO\", \"AUTO\")"
+//   root -l -b -q "test_sagitta_bias_simple.C(\"AUTO\", \"AUTO\", \"AUTO\", \"my_analysis\")"
 
 #include <fstream>
 
@@ -36,7 +42,8 @@ TFile* FindRealisticBiasFile() {
 void test_sagitta_bias_simple(
     TString file_no_bias = "AI_Z_Truth_Fiducial_testPowheg_pT_NormXsec.root",
     TString file_with_bias = "AI_Z_Truth_Fiducial_sagittaBias_testPowheg_pT_NormXsec.root",
-    TString file_realistic = ""  // NEW: realistic pT-dependent bias file
+    TString file_realistic = "",  // NEW: realistic pT-dependent bias file
+    TString output_prefix = "sagitta_bias_test"  // NEW: configurable prefix for PDF output files
 ) {
     cout << "\n" << string(80, '=') << endl;
     if (file_realistic != "" && file_realistic.Length() > 0) {
@@ -186,7 +193,7 @@ void test_sagitta_bias_simple(
         h_A3_no_bias->SetYTitle("A3 value");
         h_A3_no_bias->SetLineColor(kBlue);
         h_A3_no_bias->SetLineWidth(2);
-        h_A3_no_bias->GetYaxis()->SetRangeUser(-0.5, 0.5);
+        h_A3_no_bias->GetYaxis()->SetRangeUser(-0.25, 0.25);
         h_A3_no_bias->SetMarkerStyle(20);
         h_A3_no_bias->SetMarkerColor(kBlue);
         h_A3_no_bias->SetName("h3");
@@ -406,7 +413,7 @@ void test_sagitta_bias_simple(
         leg6->Draw();
     }
     
-    c->SaveAs("sagitta_bias_test.pdf");
+    c->SaveAs(output_prefix + ".pdf");
     
     // Create ΔpT vs mean pT canvas (2D profile to show pT-dependence of bias)
     TCanvas* c_deltapT = new TCanvas("deltapt_vs_meanpt", "Delta pT vs Mean pT - Sagitta Bias pT-Dependence", 1200, 900);
@@ -470,7 +477,7 @@ void test_sagitta_bias_simple(
         }
     }
     
-    c_deltapT->SaveAs("sagitta_bias_test_deltapT.pdf");
+    c_deltapT->SaveAs(output_prefix + "_deltapT.pdf");
     
     // Create phiCS (Collins-Soper Frame) comparison canvas
     TCanvas* c_phiCS = new TCanvas("phiCS_comparison", "Collins-Soper phiCS Comparison", 1000, 800);
@@ -697,7 +704,7 @@ void test_sagitta_bias_simple(
         stats->Draw();
     }
     
-    c_phiCS->SaveAs("sagitta_bias_test_phiCS.pdf");
+    c_phiCS->SaveAs(output_prefix + "_phiCS.pdf");
     
     // Print detailed analysis
     cout << "\n" << string(70, '=') << endl;

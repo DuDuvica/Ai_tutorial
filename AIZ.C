@@ -28,15 +28,6 @@ bool ifTrueOnly = true;
 bool applySagittaBias = false; // set to true to apply sagitta bias correction
 bool applyRealisticSagittaBias = false; // set to true to apply pT-dependent realistic sagitta bias (ATLAS-like)
 double sagittaBias_TeVinv = 0.1; // sagitta bias [TeV^-1]: ~0.1 (typical ID), 0.018±0.03 (mean±RMS), or 0.4 (max)
-
-// Protection: ensure both sagitta bias types cannot be enabled simultaneously
-if (applySagittaBias && applyRealisticSagittaBias) {
-  cerr << "\n*** ERROR at startup: Both applySagittaBias and applyRealisticSagittaBias are enabled!" << endl;
-  cerr << "*** Please disable one of them. These are mutually exclusive:" << endl;
-  cerr << "***   - applySagittaBias (fixed 0.4% bias)" << endl;
-  cerr << "***   - applyRealisticSagittaBias (pT-dependent ATLAS-like bias)" << endl;
-  exit(1);
-}
 bool FiducialCut = true; // set to true to apply fiducial cuts at truth level, false to use all events (only relevant if ifTrueOnly=true)
 bool FiducialCutEtaonly = false; // set to true to apply fiducial cuts at truth level, false to use all events (only relevant if ifTrueOnly=true);
 bool FiducialCutCCCF = false ; // set to true to apply fiducial cuts at truth level, false to use all events (only relevant if ifTrueOnly=true)

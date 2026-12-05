@@ -6,3 +6,5 @@
 *so
 *d
 *.pcm
+*.sub
+condor_logs/*

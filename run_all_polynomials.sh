@@ -10,16 +10,17 @@ root -l -b -q \
 	-e '.L AIZ.C' \
 	-e 'test = false;' \
 	-e 'override = false;' \
+	-e 'applySagittaBias = true;' \
 	-e 'appendPolynomialOutputs = false;' \
-	-e 'FiducialCut = true;' \
+	-e 'FiducialCut = false;' \
 	-e 'FiducialCutEtaonly = false;' \
 	-e 'FiducialCutCCCF = false;' \
-	-e 'FiducialCutCFonly = true;' \
-	-e 'AIZ(true, 0);' \
-	-e 'AIZ(true, 1);' \
-	-e 'AIZ(true, 2);' \
-	-e 'AIZ(true, 3);' \
-	-e 'AIZ(true, 4);' \
-	-e 'AIZ(true, 5);' \
-	-e 'AIZ(true, 6);' \
-	-e 'AIZ(true, 7);'
+	-e 'FiducialCutCFonly = false;' \
+	-e 'AIZ(false, 0);' #\
+#	-e 'AIZ(false, 1);' \
+#	-e 'AIZ(false, 2);' \
+#	-e 'AIZ(false, 3);' \
+#	-e 'AIZ(false, 4);' \
+#	-e 'AIZ(false, 5);' \
+#	-e 'AIZ(false, 6);' \
+#	-e 'AIZ(false, 7);'

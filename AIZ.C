@@ -201,7 +201,7 @@ TString AddBiasLabel(const TString& title, bool applySagittaBias, bool applyReal
 }
 
 // Macro to plot Ai coefficient from Sherpa and Powheg Z samples
-void AIZ(bool isY=false, int configuredPolynomialIndex=-1){
+void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="", int startFileIdx=-1, int endFileIdx=-1){
 
   if (configuredPolynomialIndex >= 0) polynomialIndex = configuredPolynomialIndex;
 
@@ -265,7 +265,10 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1){
   const TString powhegFile = "/data/dust/group/atlas/zai/ntuples/CC_v24A/user.avallier.mc16_13TeV.361106.PP8EG_AZ_Zee.NTP_CC.e3601_s3126_r9364_p4239_vA24_outTree_CC_RecoZAi.root/user.avallier.36910521._000076.outTree_CC_RecoZAi.root";
   const TString sherpaFile = ""; // set to Sherpa Z sample if/when available
   const TString treePath = "HWWTree_ee";
-  const TString TruthOnly = "/data/dust/group/atlas/zai/ntuples/CF_v23/unmerged/user.lbayer.mc16_13TeV.361106.PP8EG_AZ_Zee.NTP_CF.e3601_s3126_r10201_p4239_v23_outTree_ZAi.root/user.lbayer.38183008._000199.outTree_ZAi.root"; 
+  const TString defaultTruthOnly = "/data/dust/group/atlas/zai/ntuples/CF_v23/unmerged/user.lbayer.mc16_13TeV.361106.PP8EG_AZ_Zee.NTP_CF.e3601_s3126_r10201_p4239_v23_outTree_ZAi.root/user.lbayer.38183008._000199.outTree_ZAi.root";
+  
+  // Use provided inputFile if given, otherwise use default
+  TString TruthOnly = inputFile.IsNull() ? defaultTruthOnly : inputFile;
 
   if (sherpa) {
     cout << "Sherpa sample not define for ZAI tutorial " <<  endl;
@@ -273,17 +276,85 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1){
   }
 
   TString minitree = ifTrueOnly ? TruthOnly : (sherpa ? sherpaFile : powhegFile);
-
-  if (minitree.IsNull() || gSystem->AccessPathName(minitree)) {
-    std::cout << " Input file not found for " << (sherpa ? "Sherpa" : "Powheg")
-              << " configuration. Please set a valid path in AIZ.C" << std::endl;
-    return;
+  
+  // If processing a dataset directory with file range specified, use TChain
+  TChain *chain = nullptr;
+  if (ifTrueOnly && startFileIdx >= 0 && endFileIdx >= 0) {
+    cout << "Processing dataset directory with file range: " << startFileIdx << " to " << endFileIdx << endl;
+    
+    chain = new TChain(treePath);
+    
+    // List all ROOT files in the directory
+    TSystemDirectory dir(gSystem->BaseName(minitree), minitree);
+    TList *files = dir.GetListOfFiles();
+    
+    if (!files) {
+      cout << "ERROR: Cannot read files from directory: " << minitree << endl;
+      return;
+    }
+    
+    std::vector<TString> rootFiles;
+    TIter next(files);
+    TSystemFile *file;
+    while ((file = (TSystemFile*)next())) {
+      if (!file->IsDirectory()) {
+        TString fname = file->GetName();
+        if (fname.EndsWith(".root")) {
+          rootFiles.push_back(minitree + "/" + fname);
+        }
+      }
+    }
+    
+    cout << "Found " << rootFiles.size() << " files in directory" << endl;
+    
+    if (rootFiles.size() == 0) {
+      cout << "ERROR: No ROOT files found in directory: " << minitree << endl;
+      return;
+    }
+    
+    // Add files in the specified range to the chain
+    int filesAdded = 0;
+    for (int i = startFileIdx; i < endFileIdx && i < (int)rootFiles.size(); i++) {
+      cout << "Adding file " << i << ": " << rootFiles[i] << endl;
+      chain->Add(rootFiles[i]);
+      filesAdded++;
+    }
+    
+    cout << "Added " << filesAdded << " files to TChain" << endl;
+    
+    if (filesAdded == 0) {
+      cout << "ERROR: No files added to TChain" << endl;
+      return;
+    }
+    
+  } else {
+    // Single file mode (backward compatible)
+    if (minitree.IsNull() || gSystem->AccessPathName(minitree)) {
+      std::cout << " Input file not found for " << (sherpa ? "Sherpa" : "Powheg")
+                << " configuration. Please set a valid path in AIZ.C" << std::endl;
+      return;
+    }
   }
 
-  TFile f1(minitree);
-  if (f1.IsZombie()) {
-    std::cout << " Unable to open input file " << minitree << std::endl;
-    return;
+  TFile *f1 = nullptr;
+  TTree *inputTree = nullptr;
+  
+  if (chain) {
+    // Use chain directly
+    inputTree = chain;
+    cout << "Using TChain with " << inputTree->GetEntries() << " entries" << endl;
+  } else {
+    // Single file mode
+    f1 = new TFile(minitree);
+    if (f1->IsZombie()) {
+      std::cout << " Unable to open input file " << minitree << std::endl;
+      return;
+    }
+    inputTree = static_cast<TTree*>(f1->Get(treePath));
+    if (!inputTree) {
+      std::cout << " Cannot find tree " << treePath << " in file " << minitree << std::endl;
+      return;
+    }
   }
 
   // MetaData branches are floats in the input ntuples; read them as Float_t
@@ -297,9 +368,30 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1){
   double filterEff = 1.0;
   bool hasCrossSection = false;
 
-  TTree *meta = static_cast<TTree*>(f1.Get("MetaData"));
+  // For TChain, get metadata from the first file; for single files, use f1
+  TTree *meta = nullptr;
+  TFile *firstFileForMetadata = nullptr;
+  if (chain) {
+    // Get metadata from the first file in the chain
+    // IMPORTANT: Open first file separately to avoid file handle conflicts
+    // while TChain has other files open
+    TIter next(chain->GetListOfFiles());
+    TChainElement *element = (TChainElement*)next();
+    if (element) {
+      firstFileForMetadata = new TFile(element->GetTitle(), "READ");
+      meta = static_cast<TTree*>(firstFileForMetadata->Get("MetaData"));
+      cout << "Reading metadata from first file in chain: " << element->GetTitle() << endl;
+    }
+  } else {
+    meta = static_cast<TTree*>(f1->Get("MetaData"));
+  }
+  
   if (!meta) {
     std::cout << " MetaData tree missing, cannot read cross section" << std::endl;
+    if (firstFileForMetadata) {
+      firstFileForMetadata->Close();
+      delete firstFileForMetadata;
+    }
     return;
   }
 
@@ -325,6 +417,12 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1){
   }
 
   meta->GetEntry(0);
+
+  // Close metadata file immediately after reading to free file handles
+  if (firstFileForMetadata) {
+    firstFileForMetadata->Close();
+    delete firstFileForMetadata;
+  }
 
   // Promote to double after reading to keep downstream code unchanged
   crossSectionPb = crossSectionPb_f;
@@ -376,29 +474,54 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1){
   if (applySagittaBias) prefix = prefix + "sagittaBias_";
   if (applyRealisticSagittaBias) prefix = prefix + Form("realisticSagitta_%.3f_", sagittaBias_TeVinv);
   TString nameOutput = "AI_Z_"+prefix+outputName+mode+".root";
-  TFile* Output = new TFile(nameOutput, "UPDATE");
-  bool isf = !Output->IsZombie();
-
-  if (Output->IsZombie()) {
-    std::cout << " OUTPUT FILE DO NOT EXIST" << std::endl;
-    isf = false;
-  }
-
-  if (isf) {
-    if (override && !appendPolynomialOutputs) {
-      Output->Close();
-      Output  = new TFile(nameOutput,"RECREATE");
-    } else if (!override && !appendPolynomialOutputs) {
+  
+  // Check if file exists before opening to avoid creating empty files
+  bool fileExists = !gSystem->AccessPathName(nameOutput);
+  TFile* Output = nullptr;
+  
+  if (fileExists) {
+    if (override || appendPolynomialOutputs) {
+      // File exists and we want to overwrite or append
+      if (override && !appendPolynomialOutputs) {
+        cout << " Override --> File " << nameOutput  << endl;
+        Output = new TFile(nameOutput,"RECREATE");
+      } else {
+        // Append mode
+        Output = new TFile(nameOutput, "UPDATE");
+      }
+    } else {
+      // File exists but override is false and not appending
       cout << "--> File " << nameOutput << " exist are you sure you want to override ? if yes put override to true " << endl;
       return;
     }
   } else {
+    // File doesn't exist, create it
     cout << " Create --> File " << nameOutput  << endl;
-    Output  = new TFile(nameOutput,"RECREATE");
+    Output = new TFile(nameOutput,"RECREATE");
   }
 
-  TH1D *hNorm = (TH1D*) f1.Get("CutFlow");
-  if (!hNorm or hNorm->IsZombie()) {
+  TH1D *hNorm = nullptr;
+  
+  // Get normalization histogram from the input
+  if (chain) {
+    // For TChain, get from first file
+    TIter next(chain->GetListOfFiles());
+    TChainElement *element = (TChainElement*)next();
+    if (element) {
+      TFile *cutFlowFile = new TFile(element->GetTitle(), "READ");
+      hNorm = (TH1D*)cutFlowFile->Get("CutFlow");
+      if (hNorm) {
+        hNorm = (TH1D*)hNorm->Clone();  // Clone before closing file
+      }
+      cout << "Reading CutFlow from first file: " << element->GetTitle() << endl;
+      cutFlowFile->Close();
+      delete cutFlowFile;
+    }
+  } else {
+    hNorm = (TH1D*)f1->Get("CutFlow");
+  }
+  
+  if (!hNorm || hNorm->IsZombie()) {
     std::cout << " hNorm  DO NOT EXIST" << std::endl;
     return ;
   }
@@ -419,10 +542,10 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1){
   cout << " Xsec is:   " <<xsecAMI <<  " TOT ev GEn :  " <<  hNorm->GetBinContent(5) << " SUMM weight tot event   "  << hNorm->GetBinContent(1) << endl;
 
   // **********************
-// Open the MAin TTree and set branch addresses
+  // Open the Main TTree and set branch addresses
   // **********************
   cout << " \n Accessing tree " << treePath << " in file " << minitree << endl;
-  TTree *tree = (TTree*)f1.Get(treePath);
+  TTree *tree = inputTree;  // Use the tree prepared earlier (TChain or single file)
   if (!tree) {
     std::cout << " Tree " << treePath << " DOES NOT EXIST" << std::endl;
     return;

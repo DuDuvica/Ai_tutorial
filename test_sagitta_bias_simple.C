@@ -14,9 +14,10 @@
 //   - AI_Z_Truth_Fiducial_realisticSagitta_*.root (realistic pT-dependent)
 //
 // Output files (using output_prefix):
-//   - {output_prefix}.pdf (main comparison plots)
-//   - {output_prefix}_deltapT.pdf (delta pT vs mean pT)
-//   - {output_prefix}_phiCS.pdf (phiCS comparison)
+//   - {output_prefix}.pdf (main comparison: pT distributions, A0, A1, A2, A4)
+//   - {output_prefix}_all_coefficients.pdf (comprehensive: all A0-A7 angular coefficients)
+//   - {output_prefix}_deltapT.pdf (delta pT vs mean pT 2D correlation)
+//   - {output_prefix}_phiCS.pdf (phiCS azimuthal angle distribution)
 //
 // For 3-way comparison with auto-detection:
 //   root -l -b -q "test_sagitta_bias_simple.C(\"AUTO\", \"AUTO\", \"AUTO\", \"my_analysis\")"
@@ -96,41 +97,61 @@ void test_sagitta_bias_simple(
     
     // Get histograms from baseline
     TH1D* h_dpT_no_bias = (TH1D*)f_no_bias->Get("pT_diff_vs_eta");
+    TH1D* h_A0_no_bias = (TH1D*)f_no_bias->Get("A0");
+    TH1D* h_A1_no_bias = (TH1D*)f_no_bias->Get("A1");
+    TH1D* h_A2_no_bias = (TH1D*)f_no_bias->Get("A2");
     TH1D* h_A3_no_bias = (TH1D*)f_no_bias->Get("A3");
+    TH1D* h_A4_no_bias = (TH1D*)f_no_bias->Get("A4");
+    TH1D* h_A5_no_bias = (TH1D*)f_no_bias->Get("A5");
+    TH1D* h_A6_no_bias = (TH1D*)f_no_bias->Get("A6");
+    TH1D* h_A7_no_bias = (TH1D*)f_no_bias->Get("A7");
     TH1D* h_pT_plus_no_bias = (TH1D*)f_no_bias->Get("pT_elec_plus_vs_eta");
     TH1D* h_pT_minus_no_bias = (TH1D*)f_no_bias->Get("pT_elec_minus_vs_eta");
-    TH1D* h_A0_no_bias = (TH1D*)f_no_bias->Get("A0");
-    TH1D* h_A4_no_bias = (TH1D*)f_no_bias->Get("A4");
     TH1D* h_phiCS_no_bias = (TH1D*)f_no_bias->Get("phi");
     TH2D* h_deltapT_vs_meanpT_no_bias = (TH2D*)f_no_bias->Get("delta_pT_vs_mean_pT");
     
     // Get histograms from fixed bias file
     TH1D* h_dpT_bias = (TH1D*)f_bias->Get("pT_diff_vs_eta");
+    TH1D* h_A0_bias = (TH1D*)f_bias->Get("A0");
+    TH1D* h_A1_bias = (TH1D*)f_bias->Get("A1");
+    TH1D* h_A2_bias = (TH1D*)f_bias->Get("A2");
     TH1D* h_A3_bias = (TH1D*)f_bias->Get("A3");
+    TH1D* h_A4_bias = (TH1D*)f_bias->Get("A4");
+    TH1D* h_A5_bias = (TH1D*)f_bias->Get("A5");
+    TH1D* h_A6_bias = (TH1D*)f_bias->Get("A6");
+    TH1D* h_A7_bias = (TH1D*)f_bias->Get("A7");
     TH1D* h_pT_plus_bias = (TH1D*)f_bias->Get("pT_elec_plus_vs_eta");
     TH1D* h_pT_minus_bias = (TH1D*)f_bias->Get("pT_elec_minus_vs_eta");
-    TH1D* h_A0_bias = (TH1D*)f_bias->Get("A0");
-    TH1D* h_A4_bias = (TH1D*)f_bias->Get("A4");
     TH1D* h_phiCS_bias = (TH1D*)f_bias->Get("phi");
     TH2D* h_deltapT_vs_meanpT_bias = (TH2D*)f_bias->Get("delta_pT_vs_mean_pT");
     
     // Get histograms from realistic bias file (if 3-way comparison)
     TH1D* h_dpT_realistic = nullptr;
+    TH1D* h_A0_realistic = nullptr;
+    TH1D* h_A1_realistic = nullptr;
+    TH1D* h_A2_realistic = nullptr;
     TH1D* h_A3_realistic = nullptr;
+    TH1D* h_A4_realistic = nullptr;
+    TH1D* h_A5_realistic = nullptr;
+    TH1D* h_A6_realistic = nullptr;
+    TH1D* h_A7_realistic = nullptr;
     TH1D* h_pT_plus_realistic = nullptr;
     TH1D* h_pT_minus_realistic = nullptr;
-    TH1D* h_A0_realistic = nullptr;
-    TH1D* h_A4_realistic = nullptr;
     TH1D* h_phiCS_realistic = nullptr;
     TH2D* h_deltapT_vs_meanpT_realistic = nullptr;
     
     if (compare_three_ways && f_realistic) {
         h_dpT_realistic = (TH1D*)f_realistic->Get("pT_diff_vs_eta");
+        h_A0_realistic = (TH1D*)f_realistic->Get("A0");
+        h_A1_realistic = (TH1D*)f_realistic->Get("A1");
+        h_A2_realistic = (TH1D*)f_realistic->Get("A2");
         h_A3_realistic = (TH1D*)f_realistic->Get("A3");
+        h_A4_realistic = (TH1D*)f_realistic->Get("A4");
+        h_A5_realistic = (TH1D*)f_realistic->Get("A5");
+        h_A6_realistic = (TH1D*)f_realistic->Get("A6");
+        h_A7_realistic = (TH1D*)f_realistic->Get("A7");
         h_pT_plus_realistic = (TH1D*)f_realistic->Get("pT_elec_plus_vs_eta");
         h_pT_minus_realistic = (TH1D*)f_realistic->Get("pT_elec_minus_vs_eta");
-        h_A0_realistic = (TH1D*)f_realistic->Get("A0");
-        h_A4_realistic = (TH1D*)f_realistic->Get("A4");
         h_phiCS_realistic = (TH1D*)f_realistic->Get("phi");
         h_deltapT_vs_meanpT_realistic = (TH2D*)f_realistic->Get("delta_pT_vs_mean_pT");
     }
@@ -139,8 +160,8 @@ void test_sagitta_bias_simple(
     // from getCSFAngles() in TLVUtils, despite its simple name
     
     // Create comparison plots
-    TCanvas* c = new TCanvas("sagitta_bias_test", "Sagitta Bias Effect", 1400, 1200);
-    c->Divide(2, 3);
+    TCanvas* c = new TCanvas("sagitta_bias_test", "Sagitta Bias Effect", 1400, 1600);
+    c->Divide(2, 4);
     
     // Suppress statistics boxes for cleaner plots
     gStyle->SetOptStat(0);
@@ -382,8 +403,70 @@ void test_sagitta_bias_simple(
         leg5->Draw();
     }
     
-    // Plot 6: A4 coefficient comparison
+    // Plot 6: A1 coefficient comparison
     c->cd(6);
+    gPad->SetGrid();
+    if (h_A1_no_bias && h_A1_bias) {
+        h_A1_no_bias->SetTitle("A1 coefficient");
+        h_A1_no_bias->SetXTitle("Observable");
+        h_A1_no_bias->SetYTitle("A1 value");
+        h_A1_no_bias->SetLineColor(kBlue);
+        h_A1_no_bias->SetLineWidth(2);
+        h_A1_no_bias->SetName("h13");
+        h_A1_no_bias->Draw();
+        h_A1_bias->SetTitle("");
+        h_A1_bias->SetLineColor(kRed);
+        h_A1_bias->SetLineWidth(2);
+        h_A1_bias->SetName("h14");
+        h_A1_bias->Draw("SAME");
+        TLegend* leg6 = new TLegend(0.6, 0.7, 0.95, 0.95);
+        leg6->AddEntry(h_A1_no_bias, "No bias", "l");
+        leg6->AddEntry(h_A1_bias, "+0.4%/-0.4% bias", "l");
+        
+        if (compare_three_ways && h_A1_realistic) {
+            h_A1_realistic->SetTitle("");
+            h_A1_realistic->SetLineColor(kGreen+2);
+            h_A1_realistic->SetLineWidth(2);
+            h_A1_realistic->SetName("h14b");
+            h_A1_realistic->Draw("SAME");
+            leg6->AddEntry(h_A1_realistic, "Realistic sagitta bias", "l");
+        }
+        leg6->Draw();
+    }
+    
+    // Plot 7: A2 coefficient comparison
+    c->cd(7);
+    gPad->SetGrid();
+    if (h_A2_no_bias && h_A2_bias) {
+        h_A2_no_bias->SetTitle("A2 coefficient");
+        h_A2_no_bias->SetXTitle("Observable");
+        h_A2_no_bias->SetYTitle("A2 value");
+        h_A2_no_bias->SetLineColor(kBlue);
+        h_A2_no_bias->SetLineWidth(2);
+        h_A2_no_bias->SetName("h15");
+        h_A2_no_bias->Draw();
+        h_A2_bias->SetTitle("");
+        h_A2_bias->SetLineColor(kRed);
+        h_A2_bias->SetLineWidth(2);
+        h_A2_bias->SetName("h16");
+        h_A2_bias->Draw("SAME");
+        TLegend* leg7 = new TLegend(0.6, 0.7, 0.95, 0.95);
+        leg7->AddEntry(h_A2_no_bias, "No bias", "l");
+        leg7->AddEntry(h_A2_bias, "+0.4%/-0.4% bias", "l");
+        
+        if (compare_three_ways && h_A2_realistic) {
+            h_A2_realistic->SetTitle("");
+            h_A2_realistic->SetLineColor(kGreen+2);
+            h_A2_realistic->SetLineWidth(2);
+            h_A2_realistic->SetName("h16b");
+            h_A2_realistic->Draw("SAME");
+            leg7->AddEntry(h_A2_realistic, "Realistic sagitta bias", "l");
+        }
+        leg7->Draw();
+    }
+    
+    // Plot 8: A4 coefficient comparison
+    c->cd(8);
     gPad->SetGrid();
     if (h_A4_no_bias && h_A4_bias) {
         h_A4_no_bias->SetTitle("A4 coefficient");
@@ -398,9 +481,9 @@ void test_sagitta_bias_simple(
         h_A4_bias->SetLineWidth(2);
         h_A4_bias->SetName("h12");
         h_A4_bias->Draw("SAME");
-        TLegend* leg6 = new TLegend(0.6, 0.7, 0.95, 0.95);
-        leg6->AddEntry(h_A4_no_bias, "No bias", "l");
-        leg6->AddEntry(h_A4_bias, "+0.4%/-0.4% bias", "l");
+        TLegend* leg8 = new TLegend(0.6, 0.7, 0.95, 0.95);
+        leg8->AddEntry(h_A4_no_bias, "No bias", "l");
+        leg8->AddEntry(h_A4_bias, "+0.4%/-0.4% bias", "l");
         
         if (compare_three_ways && h_A4_realistic) {
             h_A4_realistic->SetTitle("");
@@ -408,12 +491,87 @@ void test_sagitta_bias_simple(
             h_A4_realistic->SetLineWidth(2);
             h_A4_realistic->SetName("h12b");
             h_A4_realistic->Draw("SAME");
-            leg6->AddEntry(h_A4_realistic, "Realistic sagitta bias", "l");
+            leg8->AddEntry(h_A4_realistic, "Realistic sagitta bias", "l");
         }
-        leg6->Draw();
+        leg8->Draw();
     }
     
     c->SaveAs(output_prefix + ".pdf");
+    
+    // Detect observable from filename
+    TString observable = "unknown";
+    if (file_no_bias.Contains("_pT_") || file_no_bias.Contains("Powheg_pT")) {
+        observable = "pT";
+   } else if (file_no_bias.Contains("_y_") || file_no_bias.Contains("_Y_")) {
+        observable = "y";
+    } else if (file_no_bias.Contains("_eta_")) {
+        observable = "eta";
+    }
+    
+    cout << "Detected observable from filename: " << observable << endl;
+    
+    // Create comprehensive A0-A7 angular coefficients canvas
+    TCanvas* c_allCoefficients = new TCanvas("all_coefficients", "All Angular Coefficients (A0-A7) - Sagitta Bias Comparison", 1600, 1600);
+    c_allCoefficients->Divide(2, 4);
+    
+    gStyle->SetOptStat(0);
+    
+    // Helper lambda to create coefficient panels with optional log x-axis
+    auto drawCoefficients = [&](int panel, const char* name, TH1D* h_no_bias, TH1D* h_bias, TH1D* h_realistic) {
+        c_allCoefficients->cd(panel);
+        gPad->SetGrid();
+        
+        if (!h_no_bias || !h_bias) return;
+        
+        h_no_bias->SetTitle(Form("%s coefficient", name));
+        h_no_bias->SetXTitle("Observable");
+        h_no_bias->SetYTitle(Form("%s value", name));
+        h_no_bias->SetLineColor(kBlue);
+        h_no_bias->SetLineWidth(2);
+        h_no_bias->SetMarkerStyle(20);
+        h_no_bias->SetMarkerColor(kBlue);
+        h_no_bias->Draw();
+        
+        h_bias->SetTitle("");
+        h_bias->SetLineColor(kRed);
+        h_bias->SetLineWidth(2);
+        h_bias->SetMarkerStyle(21);
+        h_bias->SetMarkerColor(kRed);
+        h_bias->Draw("SAME");
+        
+        // Apply log x-axis for pT and z observables
+        if (observable.Contains("pT") || observable.Contains("z")) {
+            gPad->SetLogx();
+        }
+        
+        TLegend* leg = new TLegend(0.55, 0.65, 0.95, 0.95);
+        leg->SetFillStyle(0);
+        leg->AddEntry(h_no_bias, "No bias", "lp");
+        leg->AddEntry(h_bias, "Fixed ±0.4% bias", "lp");
+        
+        if (h_realistic) {
+            h_realistic->SetTitle("");
+            h_realistic->SetLineColor(kGreen+2);
+            h_realistic->SetLineWidth(2);
+            h_realistic->SetMarkerStyle(22);
+            h_realistic->SetMarkerColor(kGreen+2);
+            h_realistic->Draw("SAME");
+            leg->AddEntry(h_realistic, "Realistic pT-dependent bias", "lp");
+        }
+        leg->Draw();
+    };
+    
+    // Draw all 8 coefficients
+    drawCoefficients(1, "A0", h_A0_no_bias, h_A0_bias, h_A0_realistic);
+    drawCoefficients(2, "A1", h_A1_no_bias, h_A1_bias, h_A1_realistic);
+    drawCoefficients(3, "A2", h_A2_no_bias, h_A2_bias, h_A2_realistic);
+    drawCoefficients(4, "A3", h_A3_no_bias, h_A3_bias, h_A3_realistic);
+    drawCoefficients(5, "A4", h_A4_no_bias, h_A4_bias, h_A4_realistic);
+    drawCoefficients(6, "A5", h_A5_no_bias, h_A5_bias, h_A5_realistic);
+    drawCoefficients(7, "A6", h_A6_no_bias, h_A6_bias, h_A6_realistic);
+    drawCoefficients(8, "A7", h_A7_no_bias, h_A7_bias, h_A7_realistic);
+    
+    c_allCoefficients->SaveAs(output_prefix + "_all_coefficients.pdf");
     
     // Create ΔpT vs mean pT canvas (2D profile to show pT-dependence of bias)
     TCanvas* c_deltapT = new TCanvas("deltapt_vs_meanpt", "Delta pT vs Mean pT - Sagitta Bias pT-Dependence", 1200, 900);

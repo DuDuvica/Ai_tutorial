@@ -12,9 +12,10 @@
 #   - Custom output prefixes for organizing results
 #
 # Output files generated:
-#   - {prefix}.pdf                (main comparison plots)
-#   - {prefix}_deltapT.pdf        (ΔpT vs mean pT correlation)
-#   - {prefix}_phiCS.pdf          (phiCS angular distribution)
+#   - {prefix}.pdf                      (main comparison: pT distributions, A0, A1, A2, A4)
+#   - {prefix}_all_coefficients.pdf     (comprehensive: all A0-A7 angular coefficients)
+#   - {prefix}_deltapT.pdf              (ΔpT vs mean pT 2D correlation)
+#   - {prefix}_phiCS.pdf                (phiCS angular distribution)
 #
 ##############################################################################
 
@@ -85,6 +86,9 @@ echo ""
 # Uncomment to run:
 # root -l -b -q "test_sagitta_bias_simple.C(\"AI_Z_Truth_Fiducial_Zai_finalbinningPowheg_pT_NormXsec.root\",\"AI_Z_Truth_Fiducial_sagittaBias_Zai_finalbinningPowheg_pT_NormXsec.root\",\"AI_Z_Truth_Fiducial_realisticSagitta_0.100_Zai_finalbinningPowheg_pT_NormXsec.root\",\"sagitta_bias_test_vsPT\")"
 # root -l -b -q "test_sagitta_bias_simple.C(\"AI_Z_Truth_Fiducial_Zai_finalbinningPowheg_Y_NormXsec.root\",\"AI_Z_Truth_Fiducial_sagittaBias_Zai_finalbinningPowheg_Y_NormXsec.root\",\"AI_Z_Truth_Fiducial_realisticSagitta_0.100_Zai_finalbinningPowheg_Y_NormXsec.root\",\"sagitta_bias_test_vsY\")"
+
+# root -l -b -q "test_sagitta_bias_simple.C(\"AI_Z_Truth_sagittaBias_Zai_finalbinningPowheg_pT_NormXsec.root\",\"AI_Z_Truth_sagittaBias_Zai_finalbinningPowheg_pT_NormXsec.root\",\"AI_Z_Truth_realisticSagitta_0.100_Zai_finalbinningPowheg_pT_NormXsec.root\",\"sagitta_bias_vspT\")"
+
 
 # Example 5: Three-way comparison with custom prefix
 echo -e "\n${BLUE}Example 5: Three-way comparison with custom output prefix${NC}"
@@ -159,9 +163,10 @@ echo "Common tags: Zai_finalbinning, testPowheg, etc."
 echo ""
 
 echo -e "\n${YELLOW}Output Description:${NC}"
-echo "  {prefix}.pdf       - Main 6-panel comparison (pT distributions, A0, A4, etc.)"
-echo "  {prefix}_deltapT.pdf - 2D/1D correlation of ΔpT vs mean pT (shows pT-dependence of bias)"
-echo "  {prefix}_phiCS.pdf - Azimuthal angle distribution comparison (phiCS)"
+echo "  {prefix}.pdf                  - Main 8-panel comparison (pT distributions, A0, A1, A2, A4)"
+echo "  {prefix}_all_coefficients.pdf - Comprehensive 8-panel view of all A0-A7 angular coefficients"
+echo "  {prefix}_deltapT.pdf          - 2D/1D correlation of ΔpT vs mean pT (shows pT-dependence of bias)"
+echo "  {prefix}_phiCS.pdf            - Azimuthal angle distribution comparison (phiCS)"
 echo ""
 
 echo "=================================================="

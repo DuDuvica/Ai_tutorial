@@ -45,7 +45,15 @@ void recalculate_moments(const char* filename) {
     next.Reset();
     while ((key = (TKey*)next())) {
         TString name(key->GetName());
-        if (name.Contains("_sumW") && !name.Contains("_sumWX") && !name.Contains("_sumW2")) {
+        // Look for Moment companion histograms: *_sumW
+        // But exclude:
+        //   - _sumWX (second moment companion)
+        //   - _sumW2 (error tracking)
+        //   - A4_sumW_* (standalone histograms for A4 sensitivity, not Moment objects)
+        if (name.Contains("_sumW") && 
+            !name.Contains("_sumWX") && 
+            !name.Contains("_sumW2") &&
+            !name.BeginsWith("A4_sumW")) {  // Exclude A4 sensitivity histograms
             sumW_names.push_back(name);
         }
     }
@@ -111,91 +119,58 @@ void recalculate_moments(const char* filename) {
         std::cout << "" << std::endl;
     }
 
-    // TYPE 3: Correct mean pT histograms (pT_elec_plus/minus_vs_eta/Y)
+    // TYPE 3: Verify pT histograms (now TProfile - merge works correctly!)
     std::cout << "==========================================" << std::endl;
-    std::cout << "Correcting TYPE 3: Mean pT histograms..." << std::endl;
+    std::cout << "Verifying TYPE 3: Mean pT histograms (TProfile)..." << std::endl;
     
-    struct pTHistogramPair {
-        const char* mean_name;
-        const char* count_name;
+    std::vector<const char*> pT_names = {
+        "pT_elec_plus_vs_eta",
+        "pT_elec_minus_vs_eta",
+        "pT_elec_plus_vs_Y",
+        "pT_elec_minus_vs_Y"
     };
     
-    std::vector<pTHistogramPair> pT_pairs = {
-        {"pT_elec_plus_vs_eta", "count_elec_plus_vs_eta"},
-        {"pT_elec_minus_vs_eta", "count_elec_minus_vs_eta"},
-        {"pT_elec_plus_vs_Y", "count_elec_plus_vs_Y"},
-        {"pT_elec_minus_vs_Y", "count_elec_minus_vs_Y"}
-    };
-    
-    int pT_corrected_count = 0;
-    for (const auto& pair : pT_pairs) {
-        TH1D *pT_hist = (TH1D*)file->Get(pair.mean_name);
-        TH1D *count_hist = (TH1D*)file->Get(pair.count_name);
+    int pT_verified_count = 0;
+    for (const auto& name : pT_names) {
+        TProfile *pT_profile = (TProfile*)file->Get(name);
         
-        if (!pT_hist || !count_hist) {
-            std::cout << "  ✗ Skipping " << pair.mean_name << " (count histogram not found)" << std::endl;
+        if (!pT_profile) {
+            std::cout << "  ✗ Not found: " << name << " (pT histograms may not be generated yet)" << std::endl;
             continue;
         }
         
-        // FIX TYPE 3: Correct pT merge bias using count histograms
-        // 
-        // During merge by hadd:
-        //   Each job's pT_hist contains: Σ(pT × weight) for events in that job
-        //   Each job's count_hist contains: Σ(weight) for events in that job
-        //   After hadd: merged_pT = Σ(all job pT_hist values)
-        //              merged_count = Σ(all job count_hist values)
+        // TProfile histograms merge correctly with hadd!
+        // TProfile stores:
+        //   - Mean value per bin (automatically recalculated on merge)
+        //   - Sum of weights per bin (used for weighted average)
+        //   - Number of entries per bin
+        // When merged with hadd, TProfile correctly recalculates:
+        //   merged_mean = Σ(all job sums) / Σ(all job weights)
         //
-        // The correct mean pT per bin is:
-        //   mean = merged_pT / merged_count = Σ(pT × weight) / Σ(weight)
-        //
-        // This is exactly what hadd gives us after summing both histograms!
-        // So we just need to divide pT by count bin-by-bin
+        // Therefore, NO manual correction needed for TProfile!
         
-        int nbins = pT_hist->GetNbinsX();
-        int corrected_in_hist = 0;
+        int nbins = pT_profile->GetNbinsX();
+        int valid_bins = 0;
         
-        for (int b = 0; b <= nbins + 1; ++b) {
-            double count = count_hist->GetBinContent(b);
-            double count_error = count_hist->GetBinError(b);
-            
-            if (count <= 0) {
-                pT_hist->SetBinContent(b, 0.);
-                pT_hist->SetBinError(b, 0.);
-                continue;
+        for (int b = 1; b <= nbins; ++b) {
+            if (pT_profile->GetBinEntries(b) > 0) {
+                valid_bins++;
             }
-            
-            // Calculate correct mean: sum_pT / sum_weights
-            double pT_sum = pT_hist->GetBinContent(b);
-            double pT_error = pT_hist->GetBinError(b);
-            
-            // Correct mean value
-            double correct_mean = pT_sum / count;
-            
-            // Error propagation for division: σ(a/b) = (a/b) * sqrt((σa/a)² + (σb/b)²)
-            double rel_error_pT = (pT_sum != 0) ? pT_error / pT_sum : 0;
-            double rel_error_count = (count != 0) ? count_error / count : 0;
-            double rel_error_mean = std::sqrt(rel_error_pT * rel_error_pT + rel_error_count * rel_error_count);
-            double correct_error = correct_mean * rel_error_mean;
-            
-            pT_hist->SetBinContent(b, correct_mean);
-            pT_hist->SetBinError(b, correct_error);
-            corrected_in_hist++;
         }
         
-        if (corrected_in_hist > 0) {
-            std::cout << "  ✓ Recalculated " << pair.mean_name << " (" << corrected_in_hist << " bins)" << std::endl;
-            // Write the corrected histogram back to file
-            pT_hist->Write("", TObject::kOverwrite);
-            pT_corrected_count++;
-        }
+        std::cout << "  ✓ Verified " << name << " (" << valid_bins << "/" << nbins << " bins with data)" << std::endl;
+        pT_verified_count++;
     }
     
-    if (pT_corrected_count > 0) {
+    if (pT_verified_count > 0) {
         std::cout << "" << std::endl;
-        std::cout << "Corrected " << pT_corrected_count << " pT histogram(s)" << std::endl;
+        std::cout << "✓ " << pT_verified_count << " pT histogram(s) verified" << std::endl;
+        std::cout << "  TProfile merge is automatic - no correction needed!" << std::endl;
     } else {
         std::cout << "" << std::endl;
-        std::cout << "Note: pT histograms not corrected (count histograms may be missing or empty)" << std::endl;
+        std::cout << "Note: pT histograms not found (may not be generated yet)" << std::endl;
+        std::cout << "       The new TProfile implementation stores pT correctly" << std::endl;
+        std::cout << "       After running AIZ.C with TProfile, they will be present" << std::endl;
     }
 
     file->Close();

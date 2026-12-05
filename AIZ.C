@@ -22,7 +22,6 @@ using namespace std;
 
 bool sherpa = false;
 bool test = true; // set to true for quick test with limited events; set to false for full run
-bool override = true; // set to true to overwrite existing output file without prompt
 bool normXS = true;
 bool ifTrueOnly = true;
 bool applySagittaBias = false; // set to true to apply sagitta bias correction
@@ -201,7 +200,7 @@ TString AddBiasLabel(const TString& title, bool applySagittaBias, bool applyReal
 }
 
 // Macro to plot Ai coefficient from Sherpa and Powheg Z samples
-void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="", int startFileIdx=-1, int endFileIdx=-1){
+void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="", int startFileIdx=-1, int endFileIdx=-1, int jobID=-1, bool forceOverride=true){
 
   if (configuredPolynomialIndex >= 0) polynomialIndex = configuredPolynomialIndex;
 
@@ -379,8 +378,12 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
     TChainElement *element = (TChainElement*)next();
     if (element) {
       firstFileForMetadata = new TFile(element->GetTitle(), "READ");
-      meta = static_cast<TTree*>(firstFileForMetadata->Get("MetaData"));
-      cout << "Reading metadata from first file in chain: " << element->GetTitle() << endl;
+      if (firstFileForMetadata && !firstFileForMetadata->IsZombie()) {
+        meta = static_cast<TTree*>(firstFileForMetadata->Get("MetaData"));
+        cout << "Reading metadata from first file in chain: " << element->GetTitle() << endl;
+      } else {
+        cout << "ERROR: Could not open first file for metadata: " << element->GetTitle() << endl;
+      }
     }
   } else {
     meta = static_cast<TTree*>(f1->Get("MetaData"));
@@ -473,16 +476,23 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
   if (FiducialCutCCconf) prefix = prefix + Form("CCconf%.0f_", FiducialCutCCconfPt);
   if (applySagittaBias) prefix = prefix + "sagittaBias_";
   if (applyRealisticSagittaBias) prefix = prefix + Form("realisticSagitta_%.3f_", sagittaBias_TeVinv);
-  TString nameOutput = "AI_Z_"+prefix+outputName+mode+".root";
+  
+  // Add job ID to filename to avoid conflicts when running in parallel
+  TString nameOutput;
+  if (jobID >= 0) {
+    nameOutput = Form("AI_Z_"+prefix+outputName+mode+"_job%03d.root", jobID);
+  } else {
+    nameOutput = "AI_Z_"+prefix+outputName+mode+".root";
+  }
   
   // Check if file exists before opening to avoid creating empty files
   bool fileExists = !gSystem->AccessPathName(nameOutput);
   TFile* Output = nullptr;
   
   if (fileExists) {
-    if (override || appendPolynomialOutputs) {
+    if (forceOverride || appendPolynomialOutputs) {
       // File exists and we want to overwrite or append
-      if (override && !appendPolynomialOutputs) {
+      if (forceOverride && !appendPolynomialOutputs) {
         cout << " Override --> File " << nameOutput  << endl;
         Output = new TFile(nameOutput,"RECREATE");
       } else {
@@ -490,8 +500,8 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
         Output = new TFile(nameOutput, "UPDATE");
       }
     } else {
-      // File exists but override is false and not appending
-      cout << "--> File " << nameOutput << " exist are you sure you want to override ? if yes put override to true " << endl;
+      // File exists but forceOverride is false and not appending
+      cout << " Skipping file (already exists and forceOverride=false): " << nameOutput << endl;
       return;
     }
   } else {
@@ -509,16 +519,33 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
     TChainElement *element = (TChainElement*)next();
     if (element) {
       TFile *cutFlowFile = new TFile(element->GetTitle(), "READ");
-      hNorm = (TH1D*)cutFlowFile->Get("CutFlow");
-      if (hNorm) {
-        hNorm = (TH1D*)hNorm->Clone();  // Clone before closing file
+      if (cutFlowFile && !cutFlowFile->IsZombie()) {
+        TH1D *tempHist = (TH1D*)cutFlowFile->Get("CutFlow");
+        if (tempHist) {
+          // Create a new histogram independent of the file
+          // Important: Use Clone() with RecursiveRemove to fully detach from file
+          hNorm = (TH1D*)tempHist->Clone();
+          if (hNorm) {
+            hNorm->SetDirectory(0);  // Detach from current directory/file
+          }
+          cout << "Reading CutFlow from first file: " << element->GetTitle() << endl;
+        } else {
+          cout << "WARNING: CutFlow histogram not found in " << element->GetTitle() << endl;
+        }
+      } else {
+        cout << "ERROR: Could not open file: " << element->GetTitle() << endl;
       }
-      cout << "Reading CutFlow from first file: " << element->GetTitle() << endl;
       cutFlowFile->Close();
       delete cutFlowFile;
     }
   } else {
-    hNorm = (TH1D*)f1->Get("CutFlow");
+    TH1D *tempHist = (TH1D*)f1->Get("CutFlow");
+    if (tempHist) {
+      hNorm = (TH1D*)tempHist->Clone();
+      if (hNorm) {
+        hNorm->SetDirectory(0);  // Detach from current directory/file
+      }
+    }
   }
   
   if (!hNorm || hNorm->IsZombie()) {

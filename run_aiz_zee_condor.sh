@@ -68,19 +68,32 @@ if [ $INPUT_FILES -eq 0 ]; then
 fi
 
 # Calculate which files this job should process
-# Split 216 files across multiple jobs dynamically
+# Smart distribution: some jobs get one extra file to cover remainder
 TOTAL_FILES=$INPUT_FILES
-FILES_PER_JOB=$(( (TOTAL_FILES + NUM_JOBS - 1) / NUM_JOBS ))  # Ceiling division
-START_FILE=$((JOB_ID * FILES_PER_JOB))
-END_FILE=$(((JOB_ID + 1) * FILES_PER_JOB))
+BASE_FILES_PER_JOB=$(( TOTAL_FILES / NUM_JOBS ))  # Integer division
+REMAINDER=$(( TOTAL_FILES % NUM_JOBS ))          # Remaining files
 
-# Cap END_FILE to not exceed total files
-if [ $END_FILE -gt $TOTAL_FILES ]; then
+# First REMAINDER jobs get (BASE_FILES_PER_JOB + 1) files
+# Rest get BASE_FILES_PER_JOB files
+if [ $JOB_ID -lt $REMAINDER ]; then
+    FILES_THIS_JOB=$(( BASE_FILES_PER_JOB + 1 ))
+    START_FILE=$(( JOB_ID * (BASE_FILES_PER_JOB + 1) ))
+else
+    FILES_THIS_JOB=$BASE_FILES_PER_JOB
+    START_FILE=$(( REMAINDER * (BASE_FILES_PER_JOB + 1) + (JOB_ID - REMAINDER) * BASE_FILES_PER_JOB ))
+fi
+END_FILE=$(( START_FILE + FILES_THIS_JOB ))
+
+# Safety cap (should not be needed with correct math, but good to have)
+if [ $START_FILE -ge $TOTAL_FILES ]; then
+    START_FILE=$TOTAL_FILES
+    END_FILE=$TOTAL_FILES
+elif [ $END_FILE -gt $TOTAL_FILES ]; then
     END_FILE=$TOTAL_FILES
 fi
 
 echo "Job will process files from $START_FILE to $END_FILE (up to $((END_FILE - START_FILE)) files)"
-echo "Total files: $TOTAL_FILES, Files per job: $FILES_PER_JOB"
+echo "Total files: $TOTAL_FILES, Distribution: $REMAINDER jobs with $((BASE_FILES_PER_JOB + 1)) files, $((NUM_JOBS - REMAINDER)) jobs with $BASE_FILES_PER_JOB files"
 echo "Using TChain to merge multiple files within this job"
 echo ""
 
@@ -107,7 +120,6 @@ root -l -b -q \
     -e ".L TLVUtils.cxx" \
     -e ".L AIZ.C" \
     -e "test = false;" \
-    -e "override = false;" \
     -e "applySagittaBias = true;" \
     -e "applyRealisticSagittaBias = false;" \
     -e "appendPolynomialOutputs = false;" \
@@ -115,7 +127,7 @@ root -l -b -q \
     -e "FiducialCutEtaonly = false;" \
     -e "FiducialCutCCCF = false;" \
     -e "FiducialCutCFonly = false;" \
-    -e "AIZ(false, $POLYNOMIAL_INDEX, \"$INPUT_DIR\", $START_FILE, $END_FILE);"
+    -e "AIZ(false, $POLYNOMIAL_INDEX, \"$INPUT_DIR\", $START_FILE, $END_FILE, $JOB_ID, true);"
 
 EXIT_CODE=$?
 
@@ -123,7 +135,7 @@ echo ""
 echo "============================================================================"
 echo "Job completed at: $(date)"
 echo "Exit code: $EXIT_CODE"
-echo "Output files: $(ls -lh AI_Z_*.root 2>/dev/null | awk '{print $9, "(" $5 ")"}')"
+echo "Output files: $(ls -lh AI_Z_*_job$(printf '%03d' $JOB_ID).root 2>/dev/null | awk '{print $9, "(" $5 ")"}')"
 echo "============================================================================"
 
 exit $EXIT_CODE

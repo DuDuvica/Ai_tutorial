@@ -597,6 +597,76 @@ void test_sagitta_bias_simple(
     
     c_allCoefficients->SaveAs(output_prefix + "_all_coefficients.pdf");
     
+    // Create A0-A7 DIFFERENCES canvas: shows deviation from baseline
+    TCanvas* c_differences = new TCanvas("coefficient_differences", "A0-A7 Coefficient Differences from Baseline", 1600, 1600);
+    c_differences->Divide(2, 4);
+    
+    gStyle->SetOptStat(0);
+    
+    // Helper lambda to create difference panels
+    auto drawDifferences = [&](int panel, const char* name, TH1D* h_no_bias, TH1D* h_bias, TH1D* h_realistic) {
+        c_differences->cd(panel);
+        gPad->SetGrid();
+        
+        if (!h_no_bias || !h_bias) return;
+        
+        // Clone histograms for difference calculation
+        TH1D* h_diff_bias = (TH1D*)h_bias->Clone(Form("diff_bias_%s", name));
+        h_diff_bias->Add(h_no_bias, -1.0);  // difference = bias - no_bias
+        
+        h_diff_bias->SetTitle(Form("Δ%s: Fixed Bias - Baseline", name));
+        h_diff_bias->SetXTitle("Observable");
+        h_diff_bias->SetYTitle(Form("Δ%s", name));
+        h_diff_bias->SetLineColor(kRed);
+        h_diff_bias->SetLineWidth(2);
+        h_diff_bias->SetMarkerStyle(21);
+        h_diff_bias->SetMarkerColor(kRed);
+        h_diff_bias->Draw();
+        
+        // Add zero line for reference
+        TLine* zero_line = new TLine(h_diff_bias->GetXaxis()->GetXmin(), 0, 
+                                      h_diff_bias->GetXaxis()->GetXmax(), 0);
+        zero_line->SetLineStyle(2);
+        zero_line->SetLineColor(kBlack);
+        zero_line->SetLineWidth(1);
+        zero_line->Draw("SAME");
+        
+        // Apply log x-axis for pT and z observables
+        if (observable.Contains("pT") || observable.Contains("z")) {
+            gPad->SetLogx();
+        }
+        
+        TLegend* leg = new TLegend(0.55, 0.65, 0.95, 0.95);
+        leg->SetFillStyle(0);
+        leg->AddEntry(h_diff_bias, "Fixed ±0.4% - Baseline", "lp");
+        
+        // Add realistic bias difference if available
+        if (h_realistic) {
+            TH1D* h_diff_realistic = (TH1D*)h_realistic->Clone(Form("diff_realistic_%s", name));
+            h_diff_realistic->Add(h_no_bias, -1.0);  // difference = realistic - no_bias
+            h_diff_realistic->SetLineColor(kGreen+2);
+            h_diff_realistic->SetLineWidth(2);
+            h_diff_realistic->SetMarkerStyle(22);
+            h_diff_realistic->SetMarkerColor(kGreen+2);
+            h_diff_realistic->Draw("SAME");
+            leg->AddEntry(h_diff_realistic, "Realistic - Baseline", "lp");
+        }
+        
+        leg->Draw();
+    };
+    
+    // Draw all 8 coefficient differences
+    drawDifferences(1, "A0", h_A0_no_bias, h_A0_bias, h_A0_realistic);
+    drawDifferences(2, "A1", h_A1_no_bias, h_A1_bias, h_A1_realistic);
+    drawDifferences(3, "A2", h_A2_no_bias, h_A2_bias, h_A2_realistic);
+    drawDifferences(4, "A3", h_A3_no_bias, h_A3_bias, h_A3_realistic);
+    drawDifferences(5, "A4", h_A4_no_bias, h_A4_bias, h_A4_realistic);
+    drawDifferences(6, "A5", h_A5_no_bias, h_A5_bias, h_A5_realistic);
+    drawDifferences(7, "A6", h_A6_no_bias, h_A6_bias, h_A6_realistic);
+    drawDifferences(8, "A7", h_A7_no_bias, h_A7_bias, h_A7_realistic);
+    
+    c_differences->SaveAs(output_prefix + "_differences.pdf");
+    
     // Create ΔpT vs mean pT canvas (2D profile to show pT-dependence of bias)
     TCanvas* c_deltapT = new TCanvas("deltapt_vs_meanpt", "Delta pT vs Mean pT - Sagitta Bias pT-Dependence", 1200, 900);
     c_deltapT->Divide(2, 2);
@@ -1022,7 +1092,12 @@ void test_sagitta_bias_simple(
         }
     }
     
-    cout << "\n✓ Results saved to sagitta_bias_test.pdf, sagitta_bias_test_deltapT.pdf and sagitta_bias_test_phiCS.pdf" << endl;
+    cout << "\n✓ Results saved to:" << endl;
+    cout << "  - " << output_prefix << ".pdf (main pT/A0/A1/A2/A4 comparison)" << endl;
+    cout << "  - " << output_prefix << "_all_coefficients.pdf (all A0-A7 coefficients)" << endl;
+    cout << "  - " << output_prefix << "_differences.pdf (ΔA0-A7 differences from baseline)" << endl;
+    cout << "  - " << output_prefix << "_deltapT.pdf (ΔpT vs <pT> correlation)" << endl;
+    cout << "  - " << output_prefix << "_phiCS.pdf (Collins-Soper azimuthal angle)" << endl;
     cout << string(70, '=') << endl;
     
     f_no_bias->Close();

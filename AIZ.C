@@ -1417,6 +1417,18 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
   }
   cSensitivity->SaveAs((plotPrefix+polynomialSuffix+"_sensitivity.pdf").Data());
 
+  // STEP 1: Clone numerators BEFORE division for later recalculation after merge
+  // (hadd will sum ratios incorrectly, so we save the original numerators)
+  TH1D *A0_numerator = (TH1D*)A0->Clone("A0_numerator");
+  TH1D *A1_numerator = (TH1D*)A1->Clone("A1_numerator");
+  TH1D *A2_numerator = (TH1D*)A2->Clone("A2_numerator");
+  TH1D *A3_numerator = (TH1D*)A3->Clone("A3_numerator");
+  TH1D *A4_numerator = (TH1D*)A4->Clone("A4_numerator");
+  TH1D *A5_numerator = (TH1D*)A5->Clone("A5_numerator");
+  TH1D *A6_numerator = (TH1D*)A6->Clone("A6_numerator");
+  TH1D *A7_numerator = (TH1D*)A7->Clone("A7_numerator");
+
+  // STEP 2: Divide to get ratios (original behavior)
   A0->Divide(Xsw);
   A1->Divide(Xsw);
   A2->Divide(Xsw);
@@ -1523,6 +1535,19 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
   A5->Write();
   A6->Write();
   A7->Write();
+  
+  // Write numerators for A0-A7 (before they were divided by Xsw)
+  // These are needed to correctly recalculate A coefficients after merge
+  // (hadd sums ratios incorrectly, so we save the original numerators)
+  A0_numerator->Write("", TObject::kOverwrite);
+  A1_numerator->Write("", TObject::kOverwrite);
+  A2_numerator->Write("", TObject::kOverwrite);
+  A3_numerator->Write("", TObject::kOverwrite);
+  A4_numerator->Write("", TObject::kOverwrite);
+  A5_numerator->Write("", TObject::kOverwrite);
+  A6_numerator->Write("", TObject::kOverwrite);
+  A7_numerator->Write("", TObject::kOverwrite);
+  
   Xsw->Write("sigma");
   Xs->Write("sigma_unweighted");
   Zmass->Write();

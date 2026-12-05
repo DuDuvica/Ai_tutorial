@@ -173,6 +173,68 @@ void recalculate_moments(const char* filename) {
         std::cout << "       After running AIZ.C with TProfile, they will be present" << std::endl;
     }
 
+    // Recalculate A0-A7 coefficients from stored numerators
+    std::cout << "==========================================" << std::endl;
+    std::cout << "Correcting A0-A7 coefficients..." << std::endl;
+
+    struct ACoeffPair {
+        const char* name;
+        const char* numerator_name;
+    };
+
+    std::vector<ACoeffPair> a_coeffs = {
+        {"A0", "A0_numerator"},
+        {"A1", "A1_numerator"},
+        {"A2", "A2_numerator"},
+        {"A3", "A3_numerator"},
+        {"A4", "A4_numerator"},
+        {"A5", "A5_numerator"},
+        {"A6", "A6_numerator"},
+        {"A7", "A7_numerator"}
+    };
+
+    TH1D *Xsw = (TH1D*)file->Get("sigma");
+    if (!Xsw) {
+        std::cout << "  ✗ Could not find denominator (sigma)" << std::endl;
+    } else {
+        int a_corrected_count = 0;
+        
+        for (const auto& pair : a_coeffs) {
+            TH1D *A_coeff = (TH1D*)file->Get(pair.name);
+            TH1D *A_numerator = (TH1D*)file->Get(pair.numerator_name);
+            
+            if (!A_coeff || !A_numerator) {
+                std::cout << "  ⚠ Skipping " << pair.name << " (numerator not found)" << std::endl;
+                continue;
+            }
+            
+            // Recalculate: A_coeff = A_numerator / Xsw
+            TH1D *A_coeff_corrected = (TH1D*)A_numerator->Clone();
+            A_coeff_corrected->Divide(Xsw);
+            
+            // Copy back to original histogram
+            int nbins = A_coeff->GetNbinsX();
+            for (int b = 0; b <= nbins + 1; ++b) {
+                A_coeff->SetBinContent(b, A_coeff_corrected->GetBinContent(b));
+                A_coeff->SetBinError(b, A_coeff_corrected->GetBinError(b));
+            }
+            
+            A_coeff->Write("", TObject::kOverwrite);
+            std::cout << "  ✓ Recalculated " << pair.name << std::endl;
+            a_corrected_count++;
+            
+            delete A_coeff_corrected;
+        }
+        
+        std::cout << "" << std::endl;
+        if (a_corrected_count > 0) {
+            std::cout << "Corrected " << a_corrected_count << " A coefficient(s)" << std::endl;
+        } else {
+            std::cout << "Note: A coefficients not corrected (numerators not found)" << std::endl;
+            std::cout << "      After running AIZ.C with A_numerator storage, they will be corrected" << std::endl;
+        }
+    }
+
     file->Close();
     std::cout << "✓ File updated successfully!" << std::endl;
 }

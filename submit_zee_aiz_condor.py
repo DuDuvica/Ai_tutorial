@@ -8,22 +8,75 @@ import os
 import sys
 import subprocess
 from pathlib import Path
+from datetime import datetime
+
+def cleanup_old_backups(submission_file, keep=5):
+    """Keep only the last N backup files, delete older ones"""
+    backup_pattern = f"{submission_file}.backup_*"
+    backups = sorted(Path(".").glob(backup_pattern), key=lambda p: p.stat().st_mtime, reverse=True)
+    
+    if len(backups) > keep:
+        for old_backup in backups[keep:]:
+            old_backup.unlink()
+            print(f"  → Cleaned up old backup: {old_backup.name}")
+
+def list_backups(submission_file):
+    """List available backup files"""
+    backup_pattern = f"{submission_file}.backup_*"
+    backups = sorted(Path(".").glob(backup_pattern), key=lambda p: p.stat().st_mtime, reverse=True)
+    
+    if backups:
+        print(f"Previous submission files ({len(backups)} backups):")
+        for backup in backups[:3]:  # Show last 3
+            size_kb = backup.stat().st_size / 1024
+            mtime = datetime.fromtimestamp(backup.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
+            print(f"  - {backup.name} ({size_kb:.1f} KB, {mtime})")
+        if len(backups) > 3:
+            print(f"  ... and {len(backups) - 3} more")
 
 def main():
     if len(sys.argv) < 2:
-        print("Usage: python3 submit_zee_aiz_condor.py <num_jobs> [job_flavour]")
+        print("Usage: python3 submit_zee_aiz_condor.py <num_jobs> [job_flavour] [config]")
         print("Examples:")
-        print("  python3 submit_zee_aiz_condor.py 8               # 8 jobs (default)")
-        print("  python3 submit_zee_aiz_condor.py 8 longlunch     # 8 jobs with longlunch")
+        print("  python3 submit_zee_aiz_condor.py 8               # 8 jobs with default (no bias)")
+        print("  python3 submit_zee_aiz_condor.py 8 longlunch     # 8 jobs with longlunch flavour")
+        print("  python3 submit_zee_aiz_condor.py 8 testmatch 'applySagittaBias'")
+        print("  python3 submit_zee_aiz_condor.py 8 testmatch 'FiducialCut,FiducialCutEtaonly'")
+        print("")
+        print("Special commands:")
+        print("  python3 submit_zee_aiz_condor.py --backups        # List previous submission files")
+        print("  python3 submit_zee_aiz_condor.py --cleanup        # Remove old backups (keep last 5)")
         print("")
         print("Dataset: Z→ee MC16 (361106)")
         print("  Total files: 216")
         print("  Total size: 32 GB")
-        print("  Avg files per job: 27")
+        print("")
+        print("Configuration options (comma-separated):")
+        print("  applySagittaBias           - Apply fixed 0.4% sagitta bias")
+        print("  applyRealisticSagittaBias  - Apply pT-dependent realistic sagitta bias")
+        print("  FiducialCut                - Apply fiducial cuts")
+        print("  FiducialCutEtaonly         - Apply eta-only fiducial cuts")
+        print("  FiducialCutCCCF            - Apply CC+CF fiducial cuts")
+        print("  FiducialCutCFonly          - Apply CF-only fiducial cuts")
+        print("  FiducialCutCCAsym          - Apply CC asymmetric fiducial cuts")
+        print("  FiducialCutCCconf          - Apply CC configuration fiducial cuts")
+        print("")
+        print("Default (no config specified): No bias, no fiducial cuts applied")
         sys.exit(1)
+    
+    # Handle special commands
+    if sys.argv[1] == "--backups":
+        list_backups("aiz_zee_condor_jobs.sub")
+        sys.exit(0)
+    
+    if sys.argv[1] == "--cleanup":
+        cleanup_old_backups("aiz_zee_condor_jobs.sub", keep=5)
+        print("✓ Cleaned up old backups (kept last 5)")
+        sys.exit(0)
     
     num_jobs = int(sys.argv[1])
     job_flavour = sys.argv[2] if len(sys.argv) > 2 else "testmatch"
+    config = sys.argv[3] if len(sys.argv) > 3 else ""  # Empty string = use AIZ.C defaults (no bias)
     
     print("=" * 80)
     print("AIZ.C Z→ee MC16 Batch Processor - Condor Job Generator")
@@ -57,6 +110,7 @@ def main():
     print(f"  Number of jobs: {actual_num_jobs}")
     print(f"  Files per job: {files_per_job}")
     print(f"  Job flavour: {job_flavour}")
+    print(f"  Analysis config: {config}")
     print(f"  Polynomial indices: 0-7 distributed across jobs")
     print("")
     
@@ -75,25 +129,39 @@ def main():
     log_dir = Path("condor_logs")
     log_dir.mkdir(exist_ok=True)
     
-    # Create submission file
+    # Create submission file with backup
     submission_file = "aiz_zee_condor_jobs.sub"
     print(f"Creating submission file: {submission_file}")
+    
+    # Backup existing file if it exists
+    if Path(submission_file).exists():
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        backup_file = f"{submission_file}.backup_{timestamp}"
+        Path(submission_file).rename(backup_file)
+        print(f"  → Backed up previous file to: {backup_file}")
+        
+        # Clean up old backups, keep only last 5
+        cleanup_old_backups(submission_file, keep=5)
+    
     print("")
     
     with open(submission_file, 'w') as f:
         f.write("# HTCondor job submission file for AIZ.C Z→ee MC16 processing\n")
         f.write(f"# Processing {actual_num_jobs} jobs on 216-file Z→ee dataset\n")
-        f.write(f"# Submit with: condor_submit {submission_file}\n\n")
+        f.write(f"# Submit with: condor_submit {submission_file}\n")
         
         for job_id in range(actual_num_jobs):
             # Distribute polynomial indices
             poly_idx = job_id % 8
             
+            # Escape config string for Condor: use single quotes around double quotes
+            escaped_config = f"'{config}'"
+            
             job_desc = f"""
 # Condor job for AIZ.C Z→ee - Job {job_id}
 Universe                = vanilla
 Executable              = run_aiz_zee_condor.sh
-Arguments               = {job_id} {poly_idx} {actual_num_jobs}
+Arguments               = {job_id} {poly_idx} {actual_num_jobs} {escaped_config}
 Log                     = condor_logs/aiz_zee_job_{job_id:03d}.log
 Output                  = condor_logs/aiz_zee_job_{job_id:03d}.out
 Error                   = condor_logs/aiz_zee_job_{job_id:03d}.err

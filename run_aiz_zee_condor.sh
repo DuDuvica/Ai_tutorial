@@ -10,18 +10,101 @@ echo "==========================================================================
 # Check arguments
 if [ $# -lt 1 ]; then
     echo "ERROR: Missing arguments"
-    echo "Usage: $0 <job_id> [polynomial_index] [num_jobs]"
+    echo "Usage: $0 <job_id> [polynomial_index] [num_jobs] [config_string]"
+    echo ""
+    echo "Arguments:"
+    echo "  job_id              Job ID (0-N)"
+    echo "  polynomial_index    Polynomial index 0-7 (default: 0)"
+    echo "  num_jobs            Total number of jobs (default: 32)"
+    echo "  config_string       Configuration options (default: empty = no bias/cuts)"
+    echo ""
+    echo "Configuration options (comma-separated, case-sensitive):"
+    echo "  applySagittaBias           - Apply fixed 0.4% sagitta bias"
+    echo "  applyRealisticSagittaBias  - Apply pT-dependent realistic sagitta bias"
+    echo "  FiducialCut                - Apply fiducial cuts"
+    echo "  FiducialCutEtaonly         - Apply eta-only fiducial cuts"
+    echo "  FiducialCutCCCF            - Apply CC+CF fiducial cuts"
+    echo "  FiducialCutCFonly          - Apply CF-only fiducial cuts"
+    echo "  FiducialCutCCAsym          - Apply CC asymmetric fiducial cuts"
+    echo "  FiducialCutCCconf          - Apply CC configuration fiducial cuts"
+    echo ""
+    echo "Examples:"
+    echo "  $0 0 0 16                              # No bias/cuts (default)"
+    echo "  $0 0 0 16 'applySagittaBias'           # With 0.4% fixed bias"
+    echo "  $0 1 1 16 'applyRealisticSagittaBias'  # With realistic pT-dependent bias"
+    echo "  $0 2 2 16 'FiducialCut,FiducialCutEtaonly'  # With fiducial cuts"
     exit 1
 fi
 
 JOB_ID=$1
 POLYNOMIAL_INDEX=${2:-0}
 NUM_JOBS=${3:-32}  # Default to 32 jobs if not specified
+CONFIG_STRING=${4:-""}  # Default: empty string = no bias/cuts (use AIZ.C defaults)
 
 echo "Job parameters:"
 echo "  Job ID: $JOB_ID"
 echo "  Polynomial Index: $POLYNOMIAL_INDEX"
 echo "  Total Jobs: $NUM_JOBS"
+echo "  Configuration: $CONFIG_STRING"
+echo ""
+
+# Parse configuration string into boolean variables
+# Initialize all to false
+applySagittaBias=false
+applyRealisticSagittaBias=false
+FiducialCut=false
+FiducialCutEtaonly=false
+FiducialCutCCCF=false
+FiducialCutCFonly=false
+FiducialCutCCAsym=false
+FiducialCutCCconf=false
+
+# Parse comma-separated configuration options
+IFS=',' read -ra CONFIGS <<< "$CONFIG_STRING"
+for config in "${CONFIGS[@]}"; do
+    # Trim whitespace
+    config=$(echo "$config" | xargs)
+    
+    case "$config" in
+        applySagittaBias)
+            applySagittaBias=true
+            ;;
+        applyRealisticSagittaBias)
+            applyRealisticSagittaBias=true
+            ;;
+        FiducialCut)
+            FiducialCut=true
+            ;;
+        FiducialCutEtaonly)
+            FiducialCutEtaonly=true
+            ;;
+        FiducialCutCCCF)
+            FiducialCutCCCF=true
+            ;;
+        FiducialCutCFonly)
+            FiducialCutCFonly=true
+            ;;
+        FiducialCutCCAsym)
+            FiducialCutCCAsym=true
+            ;;
+        FiducialCutCCconf)
+            FiducialCutCCconf=true
+            ;;
+        *)
+            echo "WARNING: Unknown configuration option: $config"
+            ;;
+    esac
+done
+
+echo "Resolved configuration:"
+echo "  applySagittaBias:          $applySagittaBias"
+echo "  applyRealisticSagittaBias: $applyRealisticSagittaBias"
+echo "  FiducialCut:               $FiducialCut"
+echo "  FiducialCutEtaonly:        $FiducialCutEtaonly"
+echo "  FiducialCutCCCF:           $FiducialCutCCCF"
+echo "  FiducialCutCFonly:         $FiducialCutCFonly"
+echo "  FiducialCutCCAsym:         $FiducialCutCCAsym"
+echo "  FiducialCutCCconf:         $FiducialCutCCconf"
 echo ""
 
 # Setup ATLAS software environment
@@ -120,13 +203,15 @@ root -l -b -q \
     -e ".L TLVUtils.cxx" \
     -e ".L AIZ.C" \
     -e "test = false;" \
-    -e "applySagittaBias = true;" \
-    -e "applyRealisticSagittaBias = false;" \
+    -e "applySagittaBias = $applySagittaBias;" \
+    -e "applyRealisticSagittaBias = $applyRealisticSagittaBias;" \
     -e "appendPolynomialOutputs = false;" \
-    -e "FiducialCut = false;" \
-    -e "FiducialCutEtaonly = false;" \
-    -e "FiducialCutCCCF = false;" \
-    -e "FiducialCutCFonly = false;" \
+    -e "FiducialCut = $FiducialCut;" \
+    -e "FiducialCutEtaonly = $FiducialCutEtaonly;" \
+    -e "FiducialCutCCCF = $FiducialCutCCCF;" \
+    -e "FiducialCutCFonly = $FiducialCutCFonly;" \
+    -e "FiducialCutCCAsym = $FiducialCutCCAsym;" \
+    -e "FiducialCutCCconf = $FiducialCutCCconf;" \
     -e "AIZ(false, $POLYNOMIAL_INDEX, \"$INPUT_DIR\", $START_FILE, $END_FILE, $JOB_ID, true);"
 
 EXIT_CODE=$?

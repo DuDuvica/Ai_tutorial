@@ -40,8 +40,10 @@ def main():
         print("Examples:")
         print("  python3 submit_zee_aiz_condor.py 8               # 8 jobs with default (no bias)")
         print("  python3 submit_zee_aiz_condor.py 8 longlunch     # 8 jobs with longlunch flavour")
-        print("  python3 submit_zee_aiz_condor.py 8 testmatch 'applySagittaBias'")
-        print("  python3 submit_zee_aiz_condor.py 8 testmatch 'FiducialCut,FiducialCutEtaonly'")
+        print("  python3 submit_zee_aiz_condor.py 8 applySagittaBias")
+        print("                                                    # Treats 'applySagittaBias' as config (not flavour)")
+        print("  python3 submit_zee_aiz_condor.py 8 longlunch 'applyRealisticSagittaBias,FiducialCut'")
+        print("                                                    # Explicit flavour + config")
         print("")
         print("Special commands:")
         print("  python3 submit_zee_aiz_condor.py --backups        # List previous submission files")
@@ -50,6 +52,9 @@ def main():
         print("Dataset: Z→ee MC16 (361106)")
         print("  Total files: 216")
         print("  Total size: 32 GB")
+        print("")
+        print("Condor Job Flavours (resource allocation):")
+        print("  espresso, microcentury, longlunch, workday, tomorrow, testmatch, nextweek")
         print("")
         print("Configuration options (comma-separated):")
         print("  applySagittaBias           - Apply fixed 0.4% sagitta bias")
@@ -82,6 +87,26 @@ def main():
     print("AIZ.C Z→ee MC16 Batch Processor - Condor Job Generator")
     print("=" * 80)
     print("")
+    
+    # Check if job_flavour is actually a configuration flag instead of a Condor flavour
+    # Common Condor flavours: espresso, microcentury, longlunch, workday, tomorrow, testmatch, etc.
+    # Configuration flags: applySagittaBias, applyRealisticSagittaBias, FiducialCut, etc.
+    condor_flavours = ["espresso", "microcentury", "longlunch", "workday", "tomorrow", "testmatch", "nextweek"]
+    if job_flavour.lower() not in condor_flavours and not job_flavour.isalpha():
+        # It's not a standard Condor flavour
+        # Treat it as a configuration flag instead
+        if config == "":
+            config = job_flavour
+            job_flavour = "testmatch"  # Use default
+        else:
+            # If config is already specified, just override job_flavour with default
+            job_flavour = "testmatch"
+    elif any(keyword in job_flavour for keyword in ["Sagitta", "Fiducial", "apply", "Cut"]):
+        # Explicitly recognize configuration keywords
+        if config == "":
+            config = job_flavour
+            job_flavour = "testmatch"
+        # else keep original job_flavour if config is explicitly specified
     
     # Verify dataset
     dataset_dir = Path("/data/dust/group/atlas/zai/ntuples/CF_v23/unmerged/user.lbayer.mc16_13TeV.361106.PP8EG_AZ_Zee.NTP_CF.e3601_s3126_r10201_p4239_v23_outTree_ZAi.root")

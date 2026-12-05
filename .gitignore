@@ -8,3 +8,4 @@
 *.pcm
 *.sub
 condor_logs/*
+aiz_zee_condor*

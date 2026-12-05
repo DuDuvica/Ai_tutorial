@@ -2,6 +2,7 @@
 #include "TFile.h"
 #include "TTree.h"
 #include "TH1D.h"
+#include "TProfile.h"
 #include "TH2D.h"
 #include "TCanvas.h"
 #include "TLegend.h"
@@ -611,27 +612,20 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
   // --- Charge-separated pT analysis for sagitta bias studies ---
   // Track mean pT of e+ and e- separately as function of rapidity
   // to investigate potential asymmetries that could affect A3 measurements
-  TH1D *pT_elec_plus_vs_Y  = new TH1D("pT_elec_plus_vs_Y",
+  // Changed to TProfile for correct weighted mean calculation and proper merge behavior
+  TProfile *pT_elec_plus_vs_Y  = new TProfile("pT_elec_plus_vs_Y",
       AddBiasLabel(";|y(Z)|;Mean p_{T}(e^{+}) [GeV]", applySagittaBias, applyRealisticSagittaBias, sagittaBias_TeVinv), Nbins-1, bins);
-  TH1D *pT_elec_minus_vs_Y = new TH1D("pT_elec_minus_vs_Y",
+  TProfile *pT_elec_minus_vs_Y = new TProfile("pT_elec_minus_vs_Y",
       AddBiasLabel(";|y(Z)|;Mean p_{T}(e^{-}) [GeV]", applySagittaBias, applyRealisticSagittaBias, sagittaBias_TeVinv), Nbins-1, bins);
   TH1D *pT_diff_vs_Y       = new TH1D("pT_diff_vs_Y",
       AddBiasLabel(";|y(Z)|;#Delta p_{T} = ⟨p_{T}(e^{+})⟩ - ⟨p_{T}(e^{-})⟩ [GeV]", applySagittaBias, applyRealisticSagittaBias, sagittaBias_TeVinv), Nbins-1, bins);
-  TH1D *count_elec_plus_vs_Y  = new TH1D("count_elec_plus_vs_Y",
-      ";|y(Z)|;Event count (e^{+})", Nbins-1, bins);
-  TH1D *count_elec_minus_vs_Y = new TH1D("count_elec_minus_vs_Y",
-      ";|y(Z)|;Event count (e^{-})", Nbins-1, bins);
   
-  TH1D *pT_elec_plus_vs_eta  = new TH1D("pT_elec_plus_vs_eta",
+  TProfile *pT_elec_plus_vs_eta  = new TProfile("pT_elec_plus_vs_eta",
       AddBiasLabel(";#eta(e^{+});Mean p_{T}(e^{+}) [GeV]", applySagittaBias, applyRealisticSagittaBias, sagittaBias_TeVinv), 60, -5.0, 5.0);
-  TH1D *pT_elec_minus_vs_eta = new TH1D("pT_elec_minus_vs_eta",
+  TProfile *pT_elec_minus_vs_eta = new TProfile("pT_elec_minus_vs_eta",
       AddBiasLabel(";#eta(e^{-});Mean p_{T}(e^{-}) [GeV]", applySagittaBias, applyRealisticSagittaBias, sagittaBias_TeVinv), 60, -5.0, 5.0);
   TH1D *pT_diff_vs_eta       = new TH1D("pT_diff_vs_eta",
       AddBiasLabel(";|#eta|;#Delta p_{T}(e^{+}) - p_{T}(e^{-}) [GeV]", applySagittaBias, applyRealisticSagittaBias, sagittaBias_TeVinv), 60, 0.0, 5.0);
-  TH1D *count_elec_plus_vs_eta  = new TH1D("count_elec_plus_vs_eta",
-      ";#eta(e^{+});Event count (e^{+})", 60, -5.0, 5.0);
-  TH1D *count_elec_minus_vs_eta = new TH1D("count_elec_minus_vs_eta",
-      ";#eta(e^{-});Event count (e^{-})", 60, -5.0, 5.0);
 
   // --- A4 sensitivity-loss diagnostics (fiducial cut impact on A4 precision only) ---
   // Same binning as A4. Track sum of weights (for the effective statistics N_eff)
@@ -1297,11 +1291,10 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
       
       // --- Charge-separated pT analysis for sagitta bias studies ---
       // Track mean pT of e+ and e- vs rapidity for detecting potential asymmetries
-      pT_elec_plus_vs_Y->Fill(fabs(z.Rapidity()), ep.Pt() * weight);
-      pT_elec_minus_vs_Y->Fill(fabs(z.Rapidity()), em.Pt() * weight);
+      // Changed to TProfile Fill: Fill(x, y, weight) instead of Fill(x, y*weight)
+      pT_elec_plus_vs_Y->Fill(fabs(z.Rapidity()), ep.Pt(), weight);
+      pT_elec_minus_vs_Y->Fill(fabs(z.Rapidity()), em.Pt(), weight);
       pT_diff_vs_Y->Fill(fabs(z.Rapidity()), (ep.Pt() - em.Pt()) * weight);
-      count_elec_plus_vs_Y->Fill(fabs(z.Rapidity()), weight);
-      count_elec_minus_vs_Y->Fill(fabs(z.Rapidity()), weight);
     } else {
       A0->Fill(z.Pt(), a0Scaled * weight);
       A1->Fill(z.Pt(), a1Scaled * weight);
@@ -1314,12 +1307,11 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
     }
     
     // --- Charge-separated pT vs eta (always, independent of isY flag) ---
-    pT_elec_plus_vs_eta->Fill(ep.Eta(), ep.Pt() * weight);
-    pT_elec_minus_vs_eta->Fill(em.Eta(), em.Pt() * weight);
+    // Changed to TProfile Fill: Fill(x, y, weight) instead of Fill(x, y*weight)
+    pT_elec_plus_vs_eta->Fill(ep.Eta(), ep.Pt(), weight);
+    pT_elec_minus_vs_eta->Fill(em.Eta(), em.Pt(), weight);
     pT_diff_vs_eta->Fill(fabs(ep.Eta()), ep.Pt() * weight);
     pT_diff_vs_eta->Fill(fabs(em.Eta()), -em.Pt() * weight);
-    count_elec_plus_vs_eta->Fill(ep.Eta(), weight);
-    count_elec_minus_vs_eta->Fill(em.Eta(), weight);
   }
 
   Output->cd();
@@ -1543,32 +1535,29 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
   Zmass->Write();
   
   // --- Charge-separated pT histograms (sagitta bias studies) ---
-  // Divide by count histograms to get mean pT
-  if (count_elec_plus_vs_Y->Integral() > 0) {
-    pT_elec_plus_vs_Y->Divide(count_elec_plus_vs_Y);
-  }
-  if (count_elec_minus_vs_Y->Integral() > 0) {
-    pT_elec_minus_vs_Y->Divide(count_elec_minus_vs_Y);
-  }
-  if (count_elec_plus_vs_eta->Integral() > 0) {
-    pT_elec_plus_vs_eta->Divide(count_elec_plus_vs_eta);
-  }
-  if (count_elec_minus_vs_eta->Integral() > 0) {
-    pT_elec_minus_vs_eta->Divide(count_elec_minus_vs_eta);
-  }
+  // TProfile automatically computes means correctly without manual division
+  // No need for separate count histograms - TProfile handles this internally
   
-  // Compute pT differences from normalized means
-  // pT_diff_vs_Y: recompute from normalized means (was raw sum of differences)
-  TH1D *pT_diff_vs_Y_from_means = (TH1D*)pT_elec_plus_vs_Y->Clone("pT_diff_vs_Y_corrected");
-  pT_diff_vs_Y_from_means->Add(pT_elec_minus_vs_Y, -1);
+  // Compute pT differences from TProfile means
+  // Project TProfile to TH1D to get means and errors
+  TH1D *pT_plus_Y_means = (TH1D*)pT_elec_plus_vs_Y->ProjectionX("pT_plus_Y_means", "e");
+  TH1D *pT_minus_Y_means = (TH1D*)pT_elec_minus_vs_Y->ProjectionX("pT_minus_Y_means", "e");
   
-  // pT_diff_vs_eta: recompute from means since electrons go to different η bins
-  TH1D *pT_diff_vs_eta_from_means = (TH1D*)pT_elec_plus_vs_eta->Clone("pT_diff_vs_eta_corrected");
-  pT_diff_vs_eta_from_means->Add(pT_elec_minus_vs_eta, -1);
+  TH1D *pT_diff_vs_Y_from_means = (TH1D*)pT_plus_Y_means->Clone("pT_diff_vs_Y_corrected");
+  pT_diff_vs_Y_from_means->Add(pT_minus_Y_means, -1);
   
+  // Same for eta
+  TH1D *pT_plus_eta_means = (TH1D*)pT_elec_plus_vs_eta->ProjectionX("pT_plus_eta_means", "e");
+  TH1D *pT_minus_eta_means = (TH1D*)pT_elec_minus_vs_eta->ProjectionX("pT_minus_eta_means", "e");
+  
+  TH1D *pT_diff_vs_eta_from_means = (TH1D*)pT_plus_eta_means->Clone("pT_diff_vs_eta_corrected");
+  pT_diff_vs_eta_from_means->Add(pT_minus_eta_means, -1);
+  
+  // Write TProfile histograms (no separate count histograms needed)
   pT_elec_plus_vs_Y->Write();
   pT_elec_minus_vs_Y->Write();
   pT_diff_vs_Y_from_means->Write("pT_diff_vs_Y");
+  
   pT_elec_plus_vs_eta->Write();
   pT_elec_minus_vs_eta->Write();
   pT_diff_vs_eta_from_means->Write("pT_diff_vs_eta");

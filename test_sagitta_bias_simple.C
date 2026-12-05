@@ -40,6 +40,30 @@ TFile* FindRealisticBiasFile() {
     return nullptr;
 }
 
+// Helper function: Analyze A coefficient changes bin-by-bin
+struct ACoeffAnalysis {
+    double bin1_shift;      // pT 0-2.5 GeV
+    double bin5_shift;      // pT 14.9-18.5 GeV
+    double bin10_shift;     // pT 29.0-32.6 GeV
+    double integral_shift;  // Total integral change
+    double max_bin_shift;   // Maximum absolute shift in any bin
+    
+    ACoeffAnalysis() : bin1_shift(0), bin5_shift(0), bin10_shift(0), integral_shift(0), max_bin_shift(0) {}
+};
+
+ACoeffAnalysis AnalyzeACoeffShift(TH1D* h_bias, TH1D* h_no_bias) {
+    ACoeffAnalysis result;
+    if (!h_bias || !h_no_bias) return result;
+    
+    result.bin1_shift = h_bias->GetBinContent(1) - h_no_bias->GetBinContent(1);
+    result.bin5_shift = h_bias->GetBinContent(5) - h_no_bias->GetBinContent(5);
+    result.bin10_shift = h_bias->GetBinContent(10) - h_no_bias->GetBinContent(10);
+    result.integral_shift = h_bias->Integral() - h_no_bias->Integral();
+    result.max_bin_shift = max({abs(result.bin1_shift), abs(result.bin5_shift), abs(result.bin10_shift)});
+    
+    return result;
+}
+
 void test_sagitta_bias_simple(
     TString file_no_bias = "AI_Z_Truth_Fiducial_testPowheg_pT_NormXsec.root",
     TString file_with_bias = "AI_Z_Truth_Fiducial_sagittaBias_testPowheg_pT_NormXsec.root",
@@ -873,88 +897,127 @@ void test_sagitta_bias_simple(
         cout << "\nWithout sagitta bias (baseline):" << endl;
         cout << "  ΔpT mean: " << h_dpT_no_bias->GetMean() << " GeV" << endl;
         cout << "  ΔpT RMS:  " << h_dpT_no_bias->GetRMS() << " GeV" << endl;
-        cout << "  A3 mean:  " << h_A3_no_bias->GetMean() << endl;
-        cout << "  A3 RMS:   " << h_A3_no_bias->GetRMS() << endl;
         cout << "  pT+ mean: " << h_pT_plus_no_bias->GetMean() << " GeV" << endl;
         cout << "  pT- mean: " << h_pT_minus_no_bias->GetMean() << " GeV" << endl;
+        
+        cout << "\n  A3 coefficient (bin-by-bin analysis):" << endl;
+        cout << "    - Bin 1 (pT 0-2.5 GeV):      " << h_A3_no_bias->GetBinContent(1) << endl;
+        cout << "    - Bin 5 (pT 14.9-18.5 GeV):  " << h_A3_no_bias->GetBinContent(5) << endl;
+        cout << "    - Bin 10 (pT 29.0-32.6 GeV): " << h_A3_no_bias->GetBinContent(10) << endl;
+        cout << "    - Integral:                   " << h_A3_no_bias->Integral() << endl;
         
         cout << "\nWith +0.4%/-0.4% sagitta bias:" << endl;
         cout << "  ΔpT mean: " << h_dpT_bias->GetMean() << " GeV" << endl;
         cout << "  ΔpT RMS:  " << h_dpT_bias->GetRMS() << " GeV" << endl;
-        cout << "  A3 mean:  " << h_A3_bias->GetMean() << endl;
-        cout << "  A3 RMS:   " << h_A3_bias->GetRMS() << endl;
         cout << "  pT+ mean: " << h_pT_plus_bias->GetMean() << " GeV" << endl;
         cout << "  pT- mean: " << h_pT_minus_bias->GetMean() << " GeV" << endl;
+        
+        cout << "\n  A3 coefficient (bin-by-bin analysis):" << endl;
+        cout << "    - Bin 1 (pT 0-2.5 GeV):      " << h_A3_bias->GetBinContent(1) << endl;
+        cout << "    - Bin 5 (pT 14.9-18.5 GeV):  " << h_A3_bias->GetBinContent(5) << endl;
+        cout << "    - Bin 10 (pT 29.0-32.6 GeV): " << h_A3_bias->GetBinContent(10) << endl;
+        cout << "    - Integral:                   " << h_A3_bias->Integral() << endl;
         
         if (compare_three_ways && h_dpT_realistic && h_A3_realistic) {
             cout << "\nWith realistic sagitta bias:" << endl;
             cout << "  ΔpT mean: " << h_dpT_realistic->GetMean() << " GeV" << endl;
             cout << "  ΔpT RMS:  " << h_dpT_realistic->GetRMS() << " GeV" << endl;
-            cout << "  A3 mean:  " << h_A3_realistic->GetMean() << endl;
-            cout << "  A3 RMS:   " << h_A3_realistic->GetRMS() << endl;
             cout << "  pT+ mean: " << h_pT_plus_realistic->GetMean() << " GeV" << endl;
             cout << "  pT- mean: " << h_pT_minus_realistic->GetMean() << " GeV" << endl;
+            
+            cout << "\n  A3 coefficient (bin-by-bin analysis):" << endl;
+            cout << "    - Bin 1 (pT 0-2.5 GeV):      " << h_A3_realistic->GetBinContent(1) << endl;
+            cout << "    - Bin 5 (pT 14.9-18.5 GeV):  " << h_A3_realistic->GetBinContent(5) << endl;
+            cout << "    - Bin 10 (pT 29.0-32.6 GeV): " << h_A3_realistic->GetBinContent(10) << endl;
+            cout << "    - Integral:                   " << h_A3_realistic->Integral() << endl;
         }
         
         double dpT_shift = h_dpT_bias->GetMean() - h_dpT_no_bias->GetMean();
-        double A3_shift = h_A3_bias->GetMean() - h_A3_no_bias->GetMean();
         double pT_plus_shift = h_pT_plus_bias->GetMean() - h_pT_plus_no_bias->GetMean();
         double pT_minus_shift = h_pT_minus_bias->GetMean() - h_pT_minus_no_bias->GetMean();
+        
+        // A3 bin-by-bin shifts
+        double A3_bin1_shift = h_A3_bias->GetBinContent(1) - h_A3_no_bias->GetBinContent(1);
+        double A3_bin5_shift = h_A3_bias->GetBinContent(5) - h_A3_no_bias->GetBinContent(5);
+        double A3_bin10_shift = h_A3_bias->GetBinContent(10) - h_A3_no_bias->GetBinContent(10);
+        double A3_integral_shift = h_A3_bias->Integral() - h_A3_no_bias->Integral();
         
         cout << "\nEffect of fixed sagitta bias (±0.4%):" << endl;
         cout << "  ΔpT shift:        " << dpT_shift << " GeV" << endl;
         cout << "  pT+ shift:        " << pT_plus_shift << " GeV (~" << 100*pT_plus_shift/h_pT_plus_no_bias->GetMean() << "%)" << endl;
         cout << "  pT- shift:        " << pT_minus_shift << " GeV (~" << 100*pT_minus_shift/h_pT_minus_no_bias->GetMean() << "%)" << endl;
-        cout << "  A3 shift:         " << A3_shift << endl;
         
-        if (abs(dpT_shift) > 1e-10) {
-            cout << "  A3 sensitivity:   " << (A3_shift / dpT_shift) << " /GeV" << endl;
+        cout << "\n  A3 coefficient shifts (bin-by-bin):" << endl;
+        cout << "    - Bin 1 shift:    " << A3_bin1_shift << endl;
+        cout << "    - Bin 5 shift:    " << A3_bin5_shift << endl;
+        cout << "    - Bin 10 shift:   " << A3_bin10_shift << endl;
+        cout << "    - Integral shift: " << A3_integral_shift << endl;
+        
+        // Calculate weighted mean shift from bins
+        double A3_no_bias_integral = h_A3_no_bias->Integral();
+        double A3_weighted_shift = 0.0;
+        if (A3_no_bias_integral != 0) {
+            for (int i = 1; i <= h_A3_no_bias->GetNbinsX(); i++) {
+                double shift = h_A3_bias->GetBinContent(i) - h_A3_no_bias->GetBinContent(i);
+                A3_weighted_shift += shift;
+            }
+            A3_weighted_shift /= A3_no_bias_integral;
         }
         
-        double A3_relative_shift = 100.0 * A3_shift / h_A3_no_bias->GetMean();
-        cout << "  Relative A3 shift: " << A3_relative_shift << "%" << endl;
+        if (abs(dpT_shift) > 1e-10) {
+            cout << "\n  A3 sensitivity (from integral shift): " << (A3_integral_shift / dpT_shift) << " /GeV" << endl;
+        }
         
+        double A3_max_bin_shift_realistic = 0;
         if (compare_three_ways && h_dpT_realistic && h_A3_realistic) {
             double dpT_shift_realistic = h_dpT_realistic->GetMean() - h_dpT_no_bias->GetMean();
-            double A3_shift_realistic = h_A3_realistic->GetMean() - h_A3_no_bias->GetMean();
             double pT_plus_shift_realistic = h_pT_plus_realistic->GetMean() - h_pT_plus_no_bias->GetMean();
             double pT_minus_shift_realistic = h_pT_minus_realistic->GetMean() - h_pT_minus_no_bias->GetMean();
+            
+            double A3_bin1_shift_realistic = h_A3_realistic->GetBinContent(1) - h_A3_no_bias->GetBinContent(1);
+            double A3_bin5_shift_realistic = h_A3_realistic->GetBinContent(5) - h_A3_no_bias->GetBinContent(5);
+            double A3_bin10_shift_realistic = h_A3_realistic->GetBinContent(10) - h_A3_no_bias->GetBinContent(10);
+            double A3_integral_shift_realistic = h_A3_realistic->Integral() - h_A3_no_bias->Integral();
             
             cout << "\nEffect of realistic sagitta bias:" << endl;
             cout << "  ΔpT shift:        " << dpT_shift_realistic << " GeV" << endl;
             cout << "  pT+ shift:        " << pT_plus_shift_realistic << " GeV (~" << 100*pT_plus_shift_realistic/h_pT_plus_no_bias->GetMean() << "%)" << endl;
             cout << "  pT- shift:        " << pT_minus_shift_realistic << " GeV (~" << 100*pT_minus_shift_realistic/h_pT_minus_no_bias->GetMean() << "%)" << endl;
-            cout << "  A3 shift:         " << A3_shift_realistic << endl;
+            
+            cout << "\n  A3 coefficient shifts (bin-by-bin):" << endl;
+            cout << "    - Bin 1 shift:    " << A3_bin1_shift_realistic << endl;
+            cout << "    - Bin 5 shift:    " << A3_bin5_shift_realistic << endl;
+            cout << "    - Bin 10 shift:   " << A3_bin10_shift_realistic << endl;
+            cout << "    - Integral shift: " << A3_integral_shift_realistic << endl;
             
             if (abs(dpT_shift_realistic) > 1e-10) {
-                cout << "  A3 sensitivity:   " << (A3_shift_realistic / dpT_shift_realistic) << " /GeV" << endl;
+                cout << "\n  A3 sensitivity (from integral shift): " << (A3_integral_shift_realistic / dpT_shift_realistic) << " /GeV" << endl;
             }
-            
-            double A3_relative_shift_realistic = 100.0 * A3_shift_realistic / h_A3_no_bias->GetMean();
-            cout << "  Relative A3 shift: " << A3_relative_shift_realistic << "%" << endl;
             
             cout << "\nComparison (Realistic vs Fixed):" << endl;
             cout << "  ΔpT shift ratio:  " << (dpT_shift_realistic/dpT_shift) << "x" << endl;
-            cout << "  A3 shift ratio:   " << (A3_shift_realistic/A3_shift) << "x" << endl;
+            cout << "  A3 integral shift ratio: " << (A3_integral_shift_realistic/A3_integral_shift) << "x" << endl;
+            
+            A3_max_bin_shift_realistic = max({abs(A3_bin1_shift_realistic), abs(A3_bin5_shift_realistic), abs(A3_bin10_shift_realistic)});
         }
         
         cout << "\nINTERPRETATION:" << endl;
-        if (abs(A3_relative_shift) < 1.0) {
-            cout << "  ✓ A3 is ROBUST against fixed sagitta bias (shift < 1%)" << endl;
-        } else if (abs(A3_relative_shift) < 5.0) {
-            cout << "  ⚠ A3 shows MODERATE sensitivity to fixed sagitta bias (shift ~" << abs(A3_relative_shift) << "%)" << endl;
+        double A3_max_bin_shift = max({abs(A3_bin1_shift), abs(A3_bin5_shift), abs(A3_bin10_shift)});
+        if (A3_max_bin_shift < 0.001) {
+            cout << "  ✓ A3 is ROBUST against fixed sagitta bias (max bin shift < 0.001)" << endl;
+        } else if (A3_max_bin_shift < 0.01) {
+            cout << "  ⚠ A3 shows MODERATE sensitivity to fixed sagitta bias (max bin shift ~" << A3_max_bin_shift << ")" << endl;
         } else {
-            cout << "  ✗ A3 is SENSITIVE to fixed sagitta bias (shift > 5%)" << endl;
+            cout << "  ✗ A3 is SENSITIVE to fixed sagitta bias (max bin shift > 0.01)" << endl;
         }
         
         if (compare_three_ways && h_dpT_realistic && h_A3_realistic) {
-            double A3_relative_shift_realistic = 100.0 * (h_A3_realistic->GetMean() - h_A3_no_bias->GetMean()) / h_A3_no_bias->GetMean();
-            if (abs(A3_relative_shift_realistic) < 1.0) {
-                cout << "  ✓ A3 is ROBUST against realistic sagitta bias (shift < 1%)" << endl;
-            } else if (abs(A3_relative_shift_realistic) < 5.0) {
-                cout << "  ⚠ A3 shows MODERATE sensitivity to realistic sagitta bias (shift ~" << abs(A3_relative_shift_realistic) << "%)" << endl;
+            if (A3_max_bin_shift_realistic < 0.001) {
+                cout << "  ✓ A3 is ROBUST against realistic sagitta bias (max bin shift < 0.001)" << endl;
+            } else if (A3_max_bin_shift_realistic < 0.01) {
+                cout << "  ⚠ A3 shows MODERATE sensitivity to realistic sagitta bias (max bin shift ~" << A3_max_bin_shift_realistic << ")" << endl;
             } else {
-                cout << "  ✗ A3 is SENSITIVE to realistic sagitta bias (shift > 5%)" << endl;
+                cout << "  ✗ A3 is SENSITIVE to realistic sagitta bias (max bin shift > 0.01)" << endl;
             }
         }
     }

@@ -33,7 +33,7 @@ if [ -d "condor_logs" ]; then
     echo "Total Condor jobs submitted: $TOTAL_JOBS"
     
     # Count successful jobs (jobs with output)
-    SUCCESS_JOBS=$(grep -l "Job completed at" condor_logs/aiz_zee_job_*.log 2>/dev/null | wc -l)
+    SUCCESS_JOBS=$(grep -l "Job completed at" condor_logs/aiz_zee_job_*.log 2>/dev/null | wc -l || true)
     echo "Successfully completed jobs: $SUCCESS_JOBS"
     
     # Check for errors
@@ -120,59 +120,43 @@ echo ""
 # Merge files by configuration type
 MERGE_COUNT=0
 
-# Function to merge files matching a pattern
-merge_by_pattern() {
-    local pattern=$1
-    local output_name=$2
-    local matching_files=$(ls AI_Z_*${pattern}*.root 2>/dev/null | grep -v "^AI_Z_merged" || true)
-    
-    if [ -z "$matching_files" ]; then
-        return
-    fi
-    
-    local file_count=$(echo "$matching_files" | wc -w)
-    
-    if [ $file_count -eq 1 ]; then
-        # Only one file, just copy it
-        single_file=$(echo "$matching_files" | awk '{print $1}')
-        echo "  - Single file for $output_name: $single_file (copying)"
-        cp "$single_file" "AI_Z_merged_${output_name}.root"
-    elif [ $file_count -gt 1 ]; then
-        # Multiple files, use hadd to merge
-        echo "  - Merging $file_count files for $output_name..."
-        hadd -f -q "AI_Z_merged_${output_name}.root" $matching_files
-        echo "    ✓ Created AI_Z_merged_${output_name}.root"
-        MERGE_COUNT=$((MERGE_COUNT + 1))
-    fi
-}
-
-# Merge files by configuration
-if [[ $(ls AI_Z_*sagittaBias*.root 2>/dev/null | wc -l) -gt 0 ]]; then
-    echo "Fixed 0.4% sagitta bias results:"
-    merge_by_pattern "sagittaBias" "sagittaBias"
-fi
-
-if [[ $(ls AI_Z_*realisticSagitta*.root 2>/dev/null | wc -l) -gt 0 ]]; then
-    echo "Realistic sagitta bias results:"
-    merge_by_pattern "realisticSagitta" "realisticSagitta"
-fi
-
-if [[ $(ls AI_Z_*Fiducial*.root 2>/dev/null | wc -l) -gt 0 ]]; then
-    echo "Fiducial cuts results:"
-    merge_by_pattern "Fiducial" "fiducialCuts"
-fi
-
-# Also create a master merged file from all job outputs
+# Merge files by configuration type (each separately)
+echo "Merging files by configuration type..."
 echo ""
-echo "Creating master merged file from all job outputs..."
-if ls AI_Z_Truth*job*.root 1>/dev/null 2>&1; then
-    # Count and merge all job files
-    job_file_count=$(ls AI_Z_*job*.root 2>/dev/null | wc -l)
-    echo "  - Merging $job_file_count job output files..."
-    hadd -f -q "AI_Z_merged_all.root" AI_Z_*job*.root
-    echo "  ✓ Created AI_Z_merged_all.root"
-    MERGE_COUNT=$((MERGE_COUNT + 1))
-fi
+
+# Find all unique configuration prefixes by looking at job files
+declare -A config_prefixes
+
+for file in AI_Z_*job*.root; do
+    # Extract prefix: AI_Z_Truth_realisticSagitta_0.100_Zai_finalbinningPowheg_pT_NormXsec_job000.root
+    # -> AI_Z_Truth_realisticSagitta_0.100_Zai_finalbinningPowheg_pT_NormXsec
+    prefix="${file%_job*}"
+    config_prefixes["$prefix"]=1
+done
+
+# Merge files for each unique configuration
+for config_prefix in "${!config_prefixes[@]}"; do
+    matching_files=$(ls "${config_prefix}"_job*.root 2>/dev/null | sort -V)
+    file_count=$(echo "$matching_files" | wc -w)
+    
+    if [ $file_count -gt 0 ]; then
+        merged_filename="${config_prefix}.root"
+        echo "  Configuration: $(basename "$config_prefix")"
+        echo "  - Merging $file_count job output files..."
+        
+        # Use hadd without -q flag (not supported in some versions)
+        hadd -f "$merged_filename" $matching_files > /dev/null 2>&1
+        
+        if [ -f "$merged_filename" ]; then
+            size=$(ls -lh "$merged_filename" | awk '{print $5}')
+            echo "    ✓ Created $merged_filename ($size)"
+            MERGE_COUNT=$((MERGE_COUNT + 1))
+        else
+            echo "    ✗ Failed to create $merged_filename"
+        fi
+        echo ""
+    fi
+done
 
 echo ""
 echo "=========================================="
@@ -182,9 +166,13 @@ echo ""
 
 # List all merged files
 echo "Merged output files:"
-if ls AI_Z_merged*.root 1>/dev/null 2>&1; then
-    ls -lh AI_Z_merged*.root | awk '{printf "  %-50s %10s\n", $9, $5}'
-else
+# List configuration-prefixed files (AI_Z_Truth_*.root without _job)
+if ls AI_Z_Truth*[!0-9].root 1>/dev/null 2>&1; then
+    # This matches AI_Z_Truth_*.root files but not those ending with job numbers
+    ls -lh AI_Z_Truth*[!0-9].root 2>/dev/null | awk '{printf "  %-55s %8s\n", $9, $5}'
+fi
+
+if ! ls AI_Z_Truth*[!0-9].root 1>/dev/null 2>&1; then
     echo "  (No merged files created)"
 fi
 
@@ -195,17 +183,16 @@ echo ""
 echo "Next steps:"
 echo ""
 echo "1. Verify merged files:"
-echo "   root -l -b -q -e 'TFile f(\"AI_Z_merged_all.root\"); f.ls();'"
+echo "   root -l -b -q -e 'TFile f(\"AI_Z_Truth_Zai_finalbinningPowheg_pT_NormXsec.root\"); f.ls();'"
 echo ""
 echo "2. Compare configurations (baseline vs bias):"
 echo "   root -l -b -q test_sagitta_bias_simple.C"
 echo ""
 echo "3. For detailed analysis, use histograms from:"
-echo "   - AI_Z_merged_all.root (all job results combined)"
-echo "   - AI_Z_merged_sagittaBias.root (fixed bias only)"
-echo "   - AI_Z_merged_realisticSagitta.root (realistic bias only)"
-echo "   - AI_Z_merged_fiducialCuts.root (fiducial cuts only)"
+echo "   - AI_Z_Truth_Zai_finalbinningPowheg_pT_NormXsec.root (baseline, no bias)"
+echo "   - AI_Z_Truth_sagittaBias_Zai_finalbinningPowheg_pT_NormXsec.root (fixed 0.4% bias)"
+echo "   - AI_Z_Truth_realisticSagitta_0.100_Zai_finalbinningPowheg_pT_NormXsec.root (realistic bias)"
 echo ""
 echo "Available histograms in merged files can be listed with:"
-echo "   root -l -b -q -e 'TFile f(\"AI_Z_merged_all.root\"); f.ls();'"
+echo "   root -l -b -q -e 'TFile f(\"AI_Z_Truth_Zai_finalbinningPowheg_pT_NormXsec.root\"); f.ls();'"
 echo ""

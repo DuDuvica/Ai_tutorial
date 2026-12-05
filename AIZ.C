@@ -1365,7 +1365,6 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
   cSin2Theta->SetLeftMargin(0.16);
   cSin2Theta->SetBottomMargin(0.14);
   sin2ThetaVsAcoplanarity.mean->Draw("E1");
-  cSin2Theta->Write("", TObject::kOverwrite);
   cSin2Theta->SaveAs((plotPrefix+"_sin2ThetaCS_vs_acoplanarity.pdf").Data());
   TString polynomialSuffix = Form("_P%d", polynomialIndex);
   TCanvas *cForwardRaw = new TCanvas(Form("c_P%d_forwardRawAsym", polynomialIndex),
@@ -1384,15 +1383,12 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
     gPad->SetBottomMargin(0.15);
     raw->Draw("E1");
   }
-  cForwardRaw->Write("", TObject::kOverwrite);
   cForwardRaw->SaveAs((plotPrefix+polynomialSuffix+"_forward_raw_asymmetry.pdf").Data());
   TCanvas *cPolynomial = AIZPlotPolynomial(polynomialIndex,
       (plotPrefix+polynomialSuffix+"_polynomial.pdf").Data(), hPolynomialSelectedAngles);
-  cPolynomial->Write("", TObject::kOverwrite);
     TCanvas *cPolynomialSelected = AIZPlotPolynomialSelected(polynomialIndex,
       hPolynomialSelectedAngles,
       (plotPrefix+polynomialSuffix+"_polynomial_selected.pdf").Data());
-    cPolynomialSelected->Write("", TObject::kOverwrite);
   TCanvas *cObservables = new TCanvas(Form("c_P%d_observables", polynomialIndex),
       Form("P%d-sensitive observables", polynomialIndex), 1400, 1000);
   cObservables->Divide(3,3);
@@ -1407,7 +1403,6 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
     cObservables->cd(4+j); polynomialCorrelations[j]->Draw("COLZ");
     cObservables->cd(7+j); polynomialMoments[j]->mean->SetStats(false); polynomialMoments[j]->mean->Draw("E");
   }
-  cObservables->Write("", TObject::kOverwrite);
   cObservables->SaveAs((plotPrefix+polynomialSuffix+"_observables.pdf").Data());
   TCanvas *cSensitivity = new TCanvas(Form("c_P%d_sensitivity", polynomialIndex),
       Form("P%d asymmetry and lever arm", polynomialIndex), 1600, 800);
@@ -1420,7 +1415,6 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
     cSensitivity->cd(1+j); polynomialSigns[j]->mean->SetStats(false); polynomialSigns[j]->mean->Draw("E");
     cSensitivity->cd(5+j); polynomialLeverArms[j]->mean->SetStats(false); polynomialLeverArms[j]->mean->Draw("E");
   }
-  cSensitivity->Write("", TObject::kOverwrite);
   cSensitivity->SaveAs((plotPrefix+polynomialSuffix+"_sensitivity.pdf").Data());
 
   A0->Divide(Xsw);
@@ -1515,7 +1509,6 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
   lineA4SensitivityUnity->SetLineStyle(2);
   lineA4SensitivityUnity->SetLineColor(kBlack);
   lineA4SensitivityUnity->Draw();
-  cA4SensitivityLoss->Write("", TObject::kOverwrite);
   cA4SensitivityLoss->SaveAs((plotPrefix+"_A4_sensitivity_loss.pdf").Data());
 
   hctheta->Write();
@@ -1611,8 +1604,6 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
   hctheta_ratio->GetYaxis()->SetNdivisions(506);
   hctheta_ratio->Draw("ep");
 
-  c_costheta_comp->Write();
-
   // Comparison plot: reconstructed vs truth phiCS
   TH1D *hphi_norm = (TH1D*)hphi->Clone("phi_norm");
   TH1D *hphi_truth_norm = (TH1D*)hphi_truth->Clone("phiTruth_norm");
@@ -1661,8 +1652,6 @@ void AIZ(bool isY=false, int configuredPolynomialIndex=-1, TString inputFile="",
   hphi_ratio->GetXaxis()->SetLabelSize(0.10);
   hphi_ratio->GetYaxis()->SetNdivisions(506);
   hphi_ratio->Draw("ep");
-
-  c_phi_comp->Write();
 
   // Write additional truth-level histograms
   hCosVspt_el->Write();

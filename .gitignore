@@ -7,5 +7,6 @@
 *d
 *.pcm
 *.sub
+*.txt
 condor_logs/*
-aiz_zee_condor*
+aiz_zee_condor*.*

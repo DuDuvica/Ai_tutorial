@@ -19,6 +19,7 @@ if [ $# -lt 1 ]; then
     echo "  config_string       Configuration options (default: empty = no bias/cuts)"
     echo ""
     echo "Configuration options (comma-separated, case-sensitive):"
+    echo "  isY                        - Process Y→ee (Drell-Yan) instead of Z→ee"
     echo "  applySagittaBias           - Apply fixed 0.4% sagitta bias"
     echo "  applyRealisticSagittaBias  - Apply pT-dependent realistic sagitta bias"
     echo "  FiducialCut                - Apply fiducial cuts"
@@ -29,10 +30,11 @@ if [ $# -lt 1 ]; then
     echo "  FiducialCutCCconf          - Apply CC configuration fiducial cuts"
     echo ""
     echo "Examples:"
-    echo "  $0 0 0 16                              # No bias/cuts (default)"
-    echo "  $0 0 0 16 'applySagittaBias'           # With 0.4% fixed bias"
-    echo "  $0 1 1 16 'applyRealisticSagittaBias'  # With realistic pT-dependent bias"
-    echo "  $0 2 2 16 'FiducialCut,FiducialCutEtaonly'  # With fiducial cuts"
+    echo "  $0 0 0 16                                        # No bias/cuts (Z→ee, default)"
+    echo "  $0 0 0 16 'isY'                                  # Process Y→ee instead"
+    echo "  $0 0 0 16 'applySagittaBias'                     # With 0.4% fixed bias"
+    echo "  $0 1 1 16 'isY,applyRealisticSagittaBias'       # Y→ee with realistic bias"
+    echo "  $0 2 2 16 'FiducialCut,FiducialCutEtaonly'      # With fiducial cuts"
     exit 1
 fi
 
@@ -50,6 +52,7 @@ echo ""
 
 # Parse configuration string into boolean variables
 # Initialize all to false
+isY=false
 applySagittaBias=false
 applyRealisticSagittaBias=false
 FiducialCut=false
@@ -66,6 +69,9 @@ for config in "${CONFIGS[@]}"; do
     config=$(echo "$config" | xargs)
     
     case "$config" in
+        isY)
+            isY=true
+            ;;
         applySagittaBias)
             applySagittaBias=true
             ;;
@@ -97,6 +103,7 @@ for config in "${CONFIGS[@]}"; do
 done
 
 echo "Resolved configuration:"
+echo "  isY:                       $isY"
 echo "  applySagittaBias:          $applySagittaBias"
 echo "  applyRealisticSagittaBias: $applyRealisticSagittaBias"
 echo "  FiducialCut:               $FiducialCut"
@@ -202,17 +209,18 @@ echo ""
 root -l -b -q \
     -e ".L TLVUtils.cxx" \
     -e ".L AIZ.C" \
-    -e "test = false;" \
-    -e "applySagittaBias = $applySagittaBias;" \
-    -e "applyRealisticSagittaBias = $applyRealisticSagittaBias;" \
-    -e "appendPolynomialOutputs = false;" \
-    -e "FiducialCut = $FiducialCut;" \
-    -e "FiducialCutEtaonly = $FiducialCutEtaonly;" \
-    -e "FiducialCutCCCF = $FiducialCutCCCF;" \
-    -e "FiducialCutCFonly = $FiducialCutCFonly;" \
-    -e "FiducialCutCCAsym = $FiducialCutCCAsym;" \
-    -e "FiducialCutCCconf = $FiducialCutCCconf;" \
-    -e "AIZ(false, $POLYNOMIAL_INDEX, \"$INPUT_DIR\", $START_FILE, $END_FILE, $JOB_ID, true);"
+    -e "auto test = false;" \
+    -e "auto isY = $isY;" \
+    -e "auto applySagittaBias = $applySagittaBias;" \
+    -e "auto applyRealisticSagittaBias = $applyRealisticSagittaBias;" \
+    -e "auto appendPolynomialOutputs = false;" \
+    -e "auto FiducialCut = $FiducialCut;" \
+    -e "auto FiducialCutEtaonly = $FiducialCutEtaonly;" \
+    -e "auto FiducialCutCCCF = $FiducialCutCCCF;" \
+    -e "auto FiducialCutCFonly = $FiducialCutCFonly;" \
+    -e "auto FiducialCutCCAsym = $FiducialCutCCAsym;" \
+    -e "auto FiducialCutCCconf = $FiducialCutCCconf;" \
+    -e "AIZ($isY, $POLYNOMIAL_INDEX, \"$INPUT_DIR\", $START_FILE, $END_FILE, $JOB_ID, true);"
 
 EXIT_CODE=$?
 

@@ -12,8 +12,14 @@
 #                          SUBMIT & MONITOR (Most Common)
 # ============================================================================
 
-# SUBMIT JOBS - Run this first! (processes all 216 files in parallel)
+# SUBMIT JOBS - Z→ee (default) - Run this first! (processes all 216 files in parallel)
 python3 submit_zee_aiz_condor.py 8
+
+# SUBMIT JOBS - Y→ee (Drell-Yan) - New option!
+python3 submit_zee_aiz_condor.py 8 isY
+
+# SUBMIT JOBS - Y→ee with realistic sagitta bias
+python3 submit_zee_aiz_condor.py 8 'isY,applyRealisticSagittaBias'
 
 # MONITOR PROGRESS - Run in separate terminal
 watch -n 10 'condor_q ludovica'
@@ -38,7 +44,13 @@ ls AI_Z_*.root | wc -l
 #                                 ANALYSIS
 # ============================================================================
 
-# COMPARE TWO FILES
+# DISPLAY ANGULAR INFORMATION (AI) FROM ROOT FILES
+root -l -b -q "display_AI.C(\"AI_Z_Truth_Zai_finalbinningPowheg_Y_NormXsec_job026.root\")"
+
+# COMPARE TWO FILES (Angular Coefficients A0-A7)
+root -l -b -q "display_AI.C(\"AI_Z_Truth_Zai_finalbinningPowheg_Y_NormXsec_job026.root\", \"AI_Z_Truth_Zai_finalbinningPowheg_Y_NormXsec_job028.root\")"
+
+# COMPARE TWO FILES (Sagitta Bias Test)
 root -l -b -q "test_sagitta_bias_simple.C(\"file1.root\", \"file2.root\")"
 
 # COMPARE THREE FILES (no bias, fixed bias, realistic bias)
@@ -48,10 +60,25 @@ root -l -b -q "test_sagitta_bias_simple.C(\"nobi.root\", \"fixedbias.root\", \"r
 #                            ADVANCED SUBMISSION
 # ============================================================================
 
-# SUBMIT WITH MORE JOBS (faster processing, requires more Condor slots)
+# PROCESS Z→ee (DEFAULT)
+python3 submit_zee_aiz_condor.py 8
+
+# PROCESS Y→ee (DRELL-YAN) - New feature!
+python3 submit_zee_aiz_condor.py 8 isY
+
+# PROCESS Y→ee WITH FIXED SAGITTA BIAS
+python3 submit_zee_aiz_condor.py 8 'isY,applySagittaBias'
+
+# PROCESS Y→ee WITH REALISTIC SAGITTA BIAS
+python3 submit_zee_aiz_condor.py 8 'isY,applyRealisticSagittaBias'
+
+# PROCESS Y→ee WITH FIDUCIAL CUTS
+python3 submit_zee_aiz_condor.py 8 'isY,FiducialCut'
+
+# PROCESS Z→ee WITH MORE JOBS (faster processing, requires more Condor slots)
 python3 submit_zee_aiz_condor.py 12
 
-# SUBMIT WITH EVEN MORE JOBS (maximum parallelism)
+# PROCESS Z→ee WITH EVEN MORE JOBS (maximum parallelism)
 python3 submit_zee_aiz_condor.py 16
 
 # SUBMIT WITH LONGER TIME LIMIT (if jobs timeout)
@@ -59,6 +86,25 @@ python3 submit_zee_aiz_condor.py 8 longlunch
 
 # SUBMIT WITH EVEN LONGER TIME
 python3 submit_zee_aiz_condor.py 8 workday
+
+# SUBMIT Y→ee WITH LONGLUNCH TIME LIMIT
+python3 submit_zee_aiz_condor.py 8 longlunch 'isY'
+
+# ============================================================================
+#                       CONFIGURATION OPTIONS GUIDE
+# ============================================================================
+
+# isY parameter options:
+#   isY                        → Process Y→ee (Drell-Yan) instead of Z→ee
+#   (empty / default)          → Process Z→ee
+#
+# Example workflows:
+#   Z→ee baseline:            python3 submit_zee_aiz_condor.py 8
+#   Y→ee baseline:            python3 submit_zee_aiz_condor.py 8 isY
+#   Z→ee + sagitta bias:      python3 submit_zee_aiz_condor.py 8 'applySagittaBias'
+#   Y→ee + sagitta bias:      python3 submit_zee_aiz_condor.py 8 'isY,applySagittaBias'
+#   Y→ee + realistic bias:    python3 submit_zee_aiz_condor.py 8 'isY,applyRealisticSagittaBias'
+#   Y→ee + fiducial cuts:     python3 submit_zee_aiz_condor.py 8 'isY,FiducialCut'
 
 # ============================================================================
 #                       MULTI-FILE PROCESSING DETAILS
@@ -122,25 +168,59 @@ grep -i "chain\|added" condor_logs/aiz_zee_job_*.log | head -10
 #                           MULTI-PASS ANALYSIS
 # ============================================================================
 
-# STEP 1: RUN FIRST PASS (FIXED BIAS)
+# STEP 1: RUN BASELINE - Z→ee (NO BIAS)
 python3 submit_zee_aiz_condor.py 8
 # Wait for completion...
-mkdir pass1_fixed_bias
-mv AI_Z_*.root pass1_fixed_bias/
+mkdir pass_zee_baseline
+mv AI_Z_*.root pass_zee_baseline/
 
-# STEP 2: EDIT BIAS SETTINGS IN run_aiz_zee_condor.sh
-#   Change: applySagittaBias = false;
-#           applyRealisticSagittaBias = true;
-nano run_aiz_zee_condor.sh
-
-# STEP 3: RUN SECOND PASS (REALISTIC BIAS)
-python3 submit_zee_aiz_condor.py 8
+# STEP 2: RUN BASELINE - Y→ee (Drell-Yan, NO BIAS)
+python3 submit_zee_aiz_condor.py 8 isY
 # Wait for completion...
-mkdir pass2_realistic_bias
-mv AI_Z_*.root pass2_realistic_bias/
+mkdir pass_yee_baseline
+mv AI_Z_*.root pass_yee_baseline/
 
-# STEP 4: COMPARE RESULTS
-root -l -b -q "test_sagitta_bias_simple.C(\"pass1_fixed_bias/AI_Z_*.root\", \"pass2_realistic_bias/AI_Z_*.root\")"
+# STEP 3: COMPARE Z→ee vs Y→ee
+root -l -b -q "test_sagitta_bias_simple.C(\"pass_zee_baseline/AI_Z_*.root\", \"pass_yee_baseline/AI_Z_*.root\")"
+
+# ---
+
+# ALTERNATIVE: SAGITTA BIAS VARIATIONS FOR Z→ee
+
+# PASS 1: Z→ee NO BIAS
+python3 submit_zee_aiz_condor.py 8
+mkdir pass1_zee_nobias
+mv AI_Z_*.root pass1_zee_nobias/
+
+# PASS 2: Z→ee FIXED BIAS
+python3 submit_zee_aiz_condor.py 8 'applySagittaBias'
+mkdir pass2_zee_fixedbias
+mv AI_Z_*.root pass2_zee_fixedbias/
+
+# PASS 3: Z→ee REALISTIC BIAS
+python3 submit_zee_aiz_condor.py 8 'applyRealisticSagittaBias'
+mkdir pass3_zee_realrealisticbias
+mv AI_Z_*.root pass3_zee_realisticbias/
+
+# COMPARE ALL THREE
+root -l -b -q "test_sagitta_bias_simple.C(\"pass1_zee_nobias/AI_Z_*.root\", \"pass2_zee_fixedbias/AI_Z_*.root\", \"pass3_zee_realisticbias/AI_Z_*.root\")"
+
+# ---
+
+# ALTERNATIVE: PROCESS Y→ee WITH DIFFERENT BIAS MODELS
+
+# PASS 1: Y→ee NO BIAS
+python3 submit_zee_aiz_condor.py 8 isY
+mkdir pass1_yee_nobias
+mv AI_Z_*.root pass1_yee_nobias/
+
+# PASS 2: Y→ee WITH REALISTIC BIAS
+python3 submit_zee_aiz_condor.py 8 'isY,applyRealisticSagittaBias'
+mkdir pass2_yee_realisticbias
+mv AI_Z_*.root pass2_yee_realisticbias/
+
+# COMPARE RESULTS
+root -l -b -q "test_sagitta_bias_simple.C(\"pass1_yee_nobias/AI_Z_*.root\", \"pass2_yee_realisticbias/AI_Z_*.root\")"
 
 # ============================================================================
 #                            DISK MANAGEMENT
@@ -192,6 +272,15 @@ cat CONDOR_README.md | less
 
 # READ QUICK REFERENCE
 cat CONDOR_QUICKREF.sh | less
+
+# READ isY PARAMETER CONFIGURATION GUIDE
+cat isY_CONFIGURATION.md | less
+
+# READ ANGULAR INFORMATION (AI) DISPLAY GUIDE
+cat DISPLAY_AI_USAGE.md | less
+
+# READ ANGULAR INFORMATION QUICK REFERENCE
+cat DISPLAY_AI_QUICKREF.txt | less
 
 # ============================================================================
 #                           PERFORMANCE TIPS

@@ -38,11 +38,12 @@ def main():
     if len(sys.argv) < 2:
         print("Usage: python3 submit_zee_aiz_condor.py <num_jobs> [job_flavour] [config]")
         print("Examples:")
-        print("  python3 submit_zee_aiz_condor.py 8               # 8 jobs with default (no bias)")
+        print("  python3 submit_zee_aiz_condor.py 8               # 8 jobs (Z→ee, default)")
+        print("  python3 submit_zee_aiz_condor.py 8 isY           # 8 jobs processing Y→ee")
         print("  python3 submit_zee_aiz_condor.py 8 longlunch     # 8 jobs with longlunch flavour")
         print("  python3 submit_zee_aiz_condor.py 8 applySagittaBias")
         print("                                                    # Treats 'applySagittaBias' as config (not flavour)")
-        print("  python3 submit_zee_aiz_condor.py 8 longlunch 'applyRealisticSagittaBias,FiducialCut'")
+        print("  python3 submit_zee_aiz_condor.py 8 longlunch 'isY,applyRealisticSagittaBias'")
         print("                                                    # Explicit flavour + config")
         print("")
         print("Special commands:")
@@ -57,6 +58,7 @@ def main():
         print("  espresso, microcentury, longlunch, workday, tomorrow, testmatch, nextweek")
         print("")
         print("Configuration options (comma-separated):")
+        print("  isY                        - Process Y→ee (Drell-Yan) instead of Z→ee")
         print("  applySagittaBias           - Apply fixed 0.4% sagitta bias")
         print("  applyRealisticSagittaBias  - Apply pT-dependent realistic sagitta bias")
         print("  FiducialCut                - Apply fiducial cuts")
@@ -66,7 +68,7 @@ def main():
         print("  FiducialCutCCAsym          - Apply CC asymmetric fiducial cuts")
         print("  FiducialCutCCconf          - Apply CC configuration fiducial cuts")
         print("")
-        print("Default (no config specified): No bias, no fiducial cuts applied")
+        print("Default (no config specified): Z→ee, no bias, no fiducial cuts applied")
         sys.exit(1)
     
     # Handle special commands
@@ -101,7 +103,7 @@ def main():
         else:
             # If config is already specified, just override job_flavour with default
             job_flavour = "testmatch"
-    elif any(keyword in job_flavour for keyword in ["Sagitta", "Fiducial", "apply", "Cut"]):
+    elif any(keyword in job_flavour for keyword in ["isY", "Sagitta", "Fiducial", "apply", "Cut"]):
         # Explicitly recognize configuration keywords
         if config == "":
             config = job_flavour
@@ -122,6 +124,7 @@ def main():
     
     print(f"Dataset Summary:")
     print(f"  Path: {dataset_dir.name}")
+    print(f"  Process: {'Y→ee (Drell-Yan)' if config and 'isY' in config else 'Z→ee'}")
     print(f"  Total files: {num_files}")
     print(f"  Total size: {total_size:.1f} GB")
     print(f"  Average file size: {total_size*1024/num_files:.1f} MB")

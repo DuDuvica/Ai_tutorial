@@ -53,6 +53,7 @@ void display_AI(const char* file1 = "", const char* file2 = "", const char* file
     // Extract file basename for titles
     std::vector<std::string> basenames;
     bool useLogX = false;
+    TString prefix = "";
     for (size_t i = 0; i < filenames.size(); i++) {
         std::string fullpath = filenames[i];
         size_t lastSlash = fullpath.find_last_of("/\\");
@@ -61,6 +62,7 @@ void display_AI(const char* file1 = "", const char* file2 = "", const char* file
         // Check if filename contains "_pT_"
         if (basename.find("_pT_") != std::string::npos) {
             useLogX = true;
+            prefix = "pT";
         }
         // Remove .root extension
         if (basename.substr(basename.length() - 5) == ".root") {
@@ -132,7 +134,7 @@ void display_AI(const char* file1 = "", const char* file2 = "", const char* file
         }
         
         leg->Draw();
-        c->SaveAs(TString::Format("AI_%s_comparison.pdf", coefficients[coeff]));
+        c->SaveAs(TString::Format("AI_%s_comparison"+prefix+".pdf", coefficients[coeff]));
     }
     
     // Create a summary canvas showing all A0-A7 for the first file
@@ -198,7 +200,7 @@ void display_AI(const char* file1 = "", const char* file2 = "", const char* file
         
         leg->Draw();
         // Save the canvas
-        c_num->SaveAs(TString::Format("AI_%s_numerator_comparison.pdf", coefficients[coeff]));
+        c_num->SaveAs(TString::Format("AI_%s_numerator_comparison"+prefix+".pdf", coefficients[coeff]));
     }
     
     std::cout << "\n" << std::string(80, '=') << std::endl;
